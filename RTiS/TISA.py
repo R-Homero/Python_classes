@@ -638,7 +638,7 @@ class reTIS:
             self.flog.write('  - Reading file .................... ' + str(x+1) +' of ' + str(len(Fnames2)) +'\n') #, end='\r')
             self.flog.flush()
             lines_ofiles   = open(fname,'r').readlines()
-            lines_ofiles.close()
+            # lines_ofiles.close()
             for i in range(len(lines_ofiles)):
                 Order_list = []  
                 if 'ACC, move: (\'sh' in lines_ofiles[i] and i < len(lines_ofiles) -1:
@@ -1134,6 +1134,7 @@ class reTIS:
         Process_data = {}
         PIDplot      = {}
         ACFlagplot   = {}
+        CrossingProbabilities_plot_list = []
         for i in range(len(Path)):
             path        = Path[i]
             interfaces  = Interfaces[i]
@@ -1337,7 +1338,7 @@ class reTIS:
             Rwprobability                 = self.ReweightedProbability(Interfaces=interfaces,Ensembles=New_ensembles[1],Weights=Ws_i)
             Cross_times_lambdas           = self.CrossingTimesLambda(Path=path,InterfacesData=System_limits)
             Allpaths                      = self.CombinedNormalization(Ensembles_paths=Rwprobability[0],Starting_basis=Newbasis)
-            self.CrossingProbabilities_plot_list.append(SeparatedValues)
+            CrossingProbabilities_plot_list.append(SeparatedValues)
             duration                      = timedelta(seconds=time.perf_counter()-starttime)
             self.flog.write('-- Uncorrelated reweigthed probability calculated --\n')
             self.flog.write('-- Basis and accepted paths merged --\n')
@@ -1526,7 +1527,7 @@ class reTIS:
         #? Obtain results of simulation --------------------------------------- 
         densities, constants, ks = self.get_results(Process_data,Part)
 
-        return densities, constants, ks
+        return densities, constants, ks, CrossingProbabilities_plot_list
 
     def get_FreeEnergy(self,DensityData:list|dict,**kwargs) -> ArrayLike:
         '''
@@ -1710,7 +1711,7 @@ class reTIS:
             path        = self.path
         
         lines_input = open(in_file,'r').readlines()
-        lines_input.close()
+        # lines_input.close()
         
         #? Check type of process 
         SystemInput_data = {}
@@ -1950,7 +1951,7 @@ class reTIS:
         Cycle, EV, Lambdas, Lengths, Probability = [], [], [], [], []
         name = fname.split(os.path.sep)[-1]
         lines_efiles = open(fname,'r').readlines()
-        lines_efiles.close()
+        # lines_efiles.close()
         Name = os.path.split(fname)[1]
         if Prints==True: print('File:',Name)
         shootings, Allaccepteds = [], []
@@ -2001,7 +2002,7 @@ class reTIS:
         # ++++++++++++++++++++++++++ PathEnsemble file ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         fnamep = fname.replace('energy_','pathensemble_')
         lines_pfiles = open(fnamep,'r').readlines()
-        lines_pfiles.close()
+        # lines_pfiles.close()
         missing_sh, accepteds_sh = [], []
         for j in range(len(lines_pfiles)):
             line_number = j
@@ -2230,7 +2231,7 @@ class reTIS:
         Cycle, EV, Lambdas, Lengths, Probability = [], [], [], [], []
         name = fname.split(os.path.sep)[-1]
         lines_efiles = open(fname,'r').readlines()
-        lines_efiles.close()
+        # lines_efiles.close()
         Name = os.path.split(fname)[1]
         shootings, Allaccepteds = [], []
         for i in range(len(lines_efiles)):
@@ -2276,7 +2277,7 @@ class reTIS:
         # ++++++++++++++++++++++++++ PathEnsemble file ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         fnamep = fname.replace('energy_','pathensemble_')
         lines_pfiles = open(fnamep,'r').readlines()
-        lines_pfiles.close()
+        # lines_pfiles.close()
         missing_sh, accepteds_sh = [], []
         for j in range(len(lines_pfiles)):
             line_number = j
@@ -2797,3 +2798,33 @@ class reTIS:
                 todo.result()
                 store_results.append(todo.result())
         return store_results
+    
+    def do_crossProb_plot(self,cp_list:list|ArrayLike):
+        Names = ['AB','BA','BC','CB']
+        for i,j in enumerate(cp_list):
+            plt.plot(range(1,len(j)+1),j,marker='^',linestyle='dashed',label=Names[i],fillstyle='none',markersize='7')
+        plt.xlabel('Ensemble')
+        plt.ylabel('Crossing probability')
+        plt.legend(title='Process')
+        namefig = str(self.Temp) +'K_CrossProbs_per_Ensemble.pdf'
+        plt.savefig(self.Figures_path / namefig)
+        plt.clf()
+        plt.cla()
+        plt.close()
+
+        return
+    
+    def do_AvgDensity_plot(self,density:list|ArrayLike,density_error:list|ArrayLike):
+        plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='^',fillstyle='none',markersize=3)
+        plt.xlim(self.System_limits['In'],self.System_limits['Fn'])
+        plt.ylim(0,max(density)+max(density))
+        plt.xlabel('Progression parameter ($\lambda$)')
+        plt.ylabel('Probability density of states')
+        namefig = str(self.Temp) + '_AverageDensityofStates_complete_process.pdf'
+        plt.savefig(self.Figures_path / namefig)
+        plt.clf()
+        plt.cla()
+        plt.close()
+
+        return
+    
