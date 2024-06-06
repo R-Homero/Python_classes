@@ -2854,3 +2854,60 @@ class reTIS:
 
         return i_index
     
+    def do_freeEnergy_plot(self,Free_energy:list|ArrayLike,energy_error:list|ArrayLike,**kwargs):
+        '''
+        Plot the free energy difference as a function of the progression parameter.
+        
+        Parameters
+        ----------
+            Free_energy: list, array with the free energy difference.
+            energy_error: list, array with the error of the free energy difference.
+            **kwargs: dict, optional arguments.
+                multiplo: int, optional. Multiplo to remove points for better visibility of error bars. Default value: 1.
+        
+        Returns
+        -------
+            None
+        '''
+        
+        multiplo = kwargs.get('multiplo',1)
+        #? Plot and axis names------------------------------------------------------------------------------------- 
+        fe_name = str(self.Temp) +'K_Free_energy.pdf'
+        plt.ylabel('Free energy difference (eV)')
+        plt.xlabel('Progression parameter ($\\lambda$)')
+        #? X-axis limits ------------------------------------------------------------------------------------------
+        if not 'C' in self.System_boundaries.keys():
+            x_high_lim = self.System_boundaries['Bl']+ 0.05
+        else:
+            x_high_lim = self.System_boundaries['C']
+        plt.xlim([self.System_limits['In']+0.05,x_high_lim])
+        #? Y-axis limits ------------------------------------------------------------------------------------------
+        f_max = max(np.nan_to_num(Free_energy,nan=0.0,posinf=0.0,neginf=0.0))
+        f_max = 0.5 
+        plt.ylim(0,f_max)
+        #? Hatch and labels for stable states ---------------------------------------------------------------------
+        if self.read_input['StableStates'] == 'True':
+            #? Hatch to fill stable states ------------------------------------------------------------------------
+            plt.fill_between(np.linspace(0,self.System_boundaries['A'],10), 0, 20, hatch="//",facecolor="none",edgecolor="darkgrey",linewidth=0,)
+            plt.fill_between(np.linspace(self.System_boundaries['Bl'],self.System_boundaries['Bh'],10), 0, 20, alpha=1,hatch="//",facecolor="none",edgecolor="darkgrey",linewidth=0)
+            #? Text box -------------------------------------------------------------------------------------------
+            plt.text(self.System_boundaries['A'] - 0.01, f_max-0.2, '\n'.join('Vacancies'), va='top', fontsize=11,backgroundcolor='white').set_bbox(dict(facecolor='white', alpha=0.7, edgecolor='white'))
+            plt.text(self.System_boundaries['Bl'] + 0.01, f_max-0.2, '\n'.join('Void'), va='top', fontsize=11).set_bbox(dict(facecolor='white', alpha=0.7, edgecolor='white'))
+            if len(self.System_boundaries.keys()) > 4:
+                plt.fill_between(np.linspace(self.System_boundaries['C'],0.43,10), 0, 20, alpha=1,hatch="//",facecolor="none",edgecolor="darkgrey",linewidth=0)
+                #? Text box ---------------------------------------------------------------------------------------
+                plt.text(self.System_boundaries['C'] - 0.01, f_max-0.5 , '\n'.join('Void'), va='top', fontsize=11).set_bbox(dict(facecolor='white', alpha=0.7, edgecolor='white'))
+        #. Plot the energy ---------------------------------------------------------------------------------------- 
+        if self.read_input['PlotType'] == 'Marker' or self.read_input['PlotType'] == 'marker' or self.read_input['PlotType'] == 'MARKER':
+            #? Default. Increase value of multiplo to remove points for better visibility of error bars
+            Free_energy           = [Free_energy[i]*(self.k*self.Temp) for i in range(len(Free_energy)) if i%multiplo == 0]
+            energy_error     = [energy_error[i]*(self.k*self.Temp) for i in range(len(energy_error)) if i%multiplo == 0 ]
+            Complete_interfaces   = [self.interfaces[i] for i in range(len(self.interfaces)) if i%multiplo == 0 ]
+            plt.errorbar(Complete_interfaces, Free_energy,yerr = energy_error, fmt='',elinewidth=0.75,alpha=0.9,marker='8',fillstyle='none')
+        elif self.read_input['PlotType'] == 'Line' or self.read_input['PlotType'] == 'line' or self.read_input['PlotType'] == 'LINE':
+            plt.errorbar(self.interfaces,Free_energy*(self.k*self.Temp),yerr=energy_error*(self.k*self.Temp),elinewidth=0.75,alpha=0.9,ecolor='steelblue',color='b',fmt='none')
+        #? Save figure -------------------------------------------------------------------------------------------- 
+        plt.tight_layout()
+        plt.savefig(self.Figures_path / fe_name)
+
+        return
