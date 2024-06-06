@@ -2770,7 +2770,7 @@ class reTIS:
 
         return density_array, constants_array, k_array
 
-    def compact_files(self,Name,Out_name):
+    def compact_files(self,Name:str,Out_name:str):
         files = natsorted([f for f in os.listdir(self.path) if f.startswith(Name)])
         merged_file = ""
         for logfile in files:
@@ -2790,7 +2790,7 @@ class reTIS:
 
         return
     
-    def parallelizer(self,Function,fileNames):
+    def parallelizer(self,Function:str,fileNames:list|ArrayLike):
         store_results = []
         with ProcessPoolExecutor() as exe:
             to_dos = [ exe.submit(Function,*fn) for fn in fileNames]
