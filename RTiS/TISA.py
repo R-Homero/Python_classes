@@ -2647,7 +2647,7 @@ class reTIS:
         
         Parameters
         ----------
-            Process_data: dict, dictionary created using self.Main.
+            Process_data: dict, dictionary created using reTIS.Main.
 
         Returns
         -------
@@ -2680,8 +2680,8 @@ class reTIS:
         PDensity1  = Process_data['1_ProbDensity']
         # ? Get the average value and the corresponding error to obtain the probaility of the process -----------
         # .Averages .........................................................................
-        mean_kABs = self.Unit_conversion*np.mean(kABs)
-        mean_kBAs = self.Unit_conversion*np.mean(kBAs)
+        mean_kABs       = self.Unit_conversion*np.mean(kABs)
+        mean_kBAs       = self.Unit_conversion*np.mean(kBAs)
         mean_Probof0in0 = np.mean(Probof0in0) 
         mean_Probof0in1 = np.mean(Probof0in1)
         mean_Probof1in0 = np.mean(Probof1in0)
@@ -2689,24 +2689,24 @@ class reTIS:
         mean_PDensity0  = [np.mean(np.array(PDensity0)[:,i]) for i in range(np.array(PDensity0).shape[1])]
         mean_PDensity1  = [np.mean(np.array(PDensity1)[:,i]) for i in range(np.array(PDensity1).shape[1])]
         # .Standard errors ...................................................................
-        sem_kABs = self.Unit_conversion*np.std(kABs)   
-        sem_kBAs = self.Unit_conversion*np.std(kBAs)   
+        sem_kABs       = self.Unit_conversion*np.std(kABs)   
+        sem_kBAs       = self.Unit_conversion*np.std(kBAs)   
         sem_Probof0in0 = np.std(Probof0in0)     
         sem_Probof0in1 = np.std(Probof0in1)     
         sem_Probof1in0 = np.std(Probof1in0)     
         sem_Probof1in1 = np.std(Probof1in1)     
-        arr_pd01 = np.array(PDensity0)
-        arr_pd11 = np.array(PDensity1)
-        sem_PDensity0 = np.std(arr_pd01,axis=0)   
-        sem_PDensity1 = np.std(arr_pd11,axis=0)   
+        arr_pd01       = np.array(PDensity0)
+        arr_pd11       = np.array(PDensity1)
+        sem_PDensity0  = np.std(arr_pd01,axis=0)   
+        sem_PDensity1  = np.std(arr_pd11,axis=0)   
         #? Weighted average -------------------------------------------------------------------------------------
         density_weights = np.array([1/(d_0**2+d_1**2) for d_0,d_1 in zip(sem_PDensity0,sem_PDensity1)])
-        sem_PDensity0[:interfaz_1+1] = density_weights[:interfaz_1+1]
-        sem_PDensity1[interfaz_2:] = density_weights[interfaz_2:]
+        sem_PDensity0[interfaz_1:]   = density_weights[interfaz_1:]
+        sem_PDensity1[:interfaz_2+1] = density_weights[:interfaz_2+1]
         #? Probability of process -------------------------------------------------------------------------------
         Partdensities, Cconstants = self.DetailedBalance(C1=mean_kABs,C2=mean_kBAs,P11=mean_Probof0in0,P12=mean_Probof0in1,P21=mean_Probof1in0,
                                             P22=mean_Probof1in1,Pd0=mean_PDensity0,Pd1=mean_PDensity1)
-        dca, dcb                   = self.get_uncertainties(kAB=mean_kABs,kBA=mean_kBAs,I1=mean_Probof0in0,I2=mean_Probof0in1,I3=mean_Probof1in0,
+        dca, dcb                  = self.get_uncertainties(kAB=mean_kABs,kBA=mean_kBAs,I1=mean_Probof0in0,I2=mean_Probof0in1,I3=mean_Probof1in0,
                                                                     I4=mean_Probof1in1,dKAB=sem_kABs,dKBA=sem_kBAs,dI1=sem_Probof0in0,dI2=sem_Probof0in1,
                                                                     dI3=sem_Probof1in0,dI4=sem_Probof1in1)
         dPartdensities = [np.sqrt((mean_PDensity0[i]*dca)**2 + (mean_PDensity1[i]*dcb)**2 + (Cconstants['cA']*sem_PDensity0[i])**2 + (Cconstants['cB']*sem_PDensity1[i])**2) for i in range(len(mean_PDensity0))]
