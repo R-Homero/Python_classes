@@ -1,11 +1,11 @@
 from __future__         import annotations
+from collections        import defaultdict
+from decimal            import *
+from natsort            import natsorted 
+from datetime           import timedelta
+from matplotlib         import pyplot as plt
 from numpy.typing       import ArrayLike
 from concurrent.futures import ProcessPoolExecutor
-from collections        import defaultdict
-from datetime           import timedelta
-from natsort            import natsorted 
-from matplotlib         import pyplot as plt
-from decimal            import *
 import numpy    as np
 import pandas   as pd
 import subprocess
@@ -18,7 +18,24 @@ import re
 
 #? ########################################################################################################
 class reTIS:
+    '''
+    Version 2024-June-5.
+
+    Contains all the functions needed to calculate the free energy of a pyRETIS Molecular Dynamics simulation with LAMMPS.
+    Three files are necessary: \n
+        1. TISA.py
+            Implementation of transition interface sampling (TIS) for a process composed of either one (AB) or two (AB and BC) 
+            parts, each of them divided as well into two (forward and backward).
+            To run the analysis, the path of the input file must be parsed. \n
+        2. Input file
+            Contains the description of the system and paths of the pyRETIS outputs. Name must be ~.in or in.~ \n
+        3. Figues.mplstyle
+            Format file for matplotlib figures. Must be in same directory as TISa.py. \n
+
+    Comments
+    ----------
     
+    '''
     CrossingProbabilities_plot_list = []
     k                               = 8.617333262e-5
     Tisa_path                       = pathlib.Path(__file__).parent.resolve()
@@ -622,6 +639,7 @@ class reTIS:
             self.flog.write('  - Reading file .................... ' + str(x+1) +' of ' + str(len(Fnames2)) +'\n') #, end='\r')
             self.flog.flush()
             lines_ofiles   = open(fname,'r').readlines()
+            lines_ofiles.close()
             for i in range(len(lines_ofiles)):
                 Order_list = []  
                 if 'ACC, move: (\'sh' in lines_ofiles[i] and i < len(lines_ofiles) -1:
@@ -1693,6 +1711,7 @@ class reTIS:
             path        = self.path
         
         lines_input = open(in_file,'r').readlines()
+        lines_input.close()
         
         #? Check type of process 
         SystemInput_data = {}
@@ -1932,6 +1951,7 @@ class reTIS:
         Cycle, EV, Lambdas, Lengths, Probability = [], [], [], [], []
         name = fname.split(os.path.sep)[-1]
         lines_efiles = open(fname,'r').readlines()
+        lines_efiles.close()
         Name = os.path.split(fname)[1]
         if Prints==True: print('File:',Name)
         shootings, Allaccepteds = [], []
@@ -1982,6 +2002,7 @@ class reTIS:
         # ++++++++++++++++++++++++++ PathEnsemble file ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         fnamep = fname.replace('energy_','pathensemble_')
         lines_pfiles = open(fnamep,'r').readlines()
+        lines_pfiles.close()
         missing_sh, accepteds_sh = [], []
         for j in range(len(lines_pfiles)):
             line_number = j
@@ -2078,6 +2099,7 @@ class reTIS:
             cycles = []
             with open(path + 'energy_000.txt') as file:
                     lines = file.readlines()
+            file.close()
             #! Include rejected paths with previous accepted. Modification added on 9-Oct-2023.
             shootings = []
             for line_number, line in enumerate(lines):
@@ -2125,6 +2147,7 @@ class reTIS:
                 cycles = []
                 with open(path + 'energy_0_' + f_num + '.txt') as file:
                         lines = file.readlines()
+                file.close()
 
                 #! Replace rejected paths rwith previous accepted. Modification added on 9-Oct-2023.
                 shootings = []
@@ -2208,6 +2231,7 @@ class reTIS:
         Cycle, EV, Lambdas, Lengths, Probability = [], [], [], [], []
         name = fname.split(os.path.sep)[-1]
         lines_efiles = open(fname,'r').readlines()
+        lines_efiles.close()
         Name = os.path.split(fname)[1]
         shootings, Allaccepteds = [], []
         for i in range(len(lines_efiles)):
@@ -2253,6 +2277,7 @@ class reTIS:
         # ++++++++++++++++++++++++++ PathEnsemble file ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
         fnamep = fname.replace('energy_','pathensemble_')
         lines_pfiles = open(fnamep,'r').readlines()
+        lines_pfiles.close()
         missing_sh, accepteds_sh = [], []
         for j in range(len(lines_pfiles)):
             line_number = j
