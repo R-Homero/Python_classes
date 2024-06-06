@@ -2911,3 +2911,24 @@ class reTIS:
         plt.savefig(self.Figures_path / fe_name)
 
         return
+    
+    def do_fileFormat(self,value:float,**kwargs)-> str:
+        '''
+        Format a float number to a string with a fixed number of decimal places.
+
+        Parameters
+        ----------
+            value: float, number to format.
+            **kwargs: dict, optional arguments.
+                digits: int, optional. Number of decimal places. Default 2
+                digits_cientific: int, optional. Number of decimal places for scientific notation. Default 4
+            
+        Returns
+        -------
+            format_val: str, formatted number.
+        '''
+        digits_cientific = kwargs.get('digits_cientific',4)
+        digits           = kwargs.get('digits',2)
+        format_val = "%0."+str(digits_cientific)+"f" % value if not self.is_scientific_notation(value) else "%0."+str(digits)+"f" % value
+
+        return format_val
