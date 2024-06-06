@@ -36,9 +36,8 @@ class reTIS:
     ----------
     
     '''
-    CrossingProbabilities_plot_list = []
-    k                               = 8.617333262e-5
-    Tisa_path                       = pathlib.Path(__file__).parent.resolve()
+    k         = 8.617333262e-5
+    Tisa_path = pathlib.Path(__file__).parent.resolve()
     if 'Figures.mplstyle' in os.listdir(Tisa_path):
             plt.style.use(Tisa_path/'Figures.mplstyle')
 
@@ -1763,6 +1762,32 @@ class reTIS:
             SystemInput_data['Flux_units'] = 'ns'
 
         return SystemInput_data
+    
+    def header_log(self,file,part:str):
+        if part == 'AB':
+            file.write('Analysis seed: ' + str(self.seed) + '\n')
+            file.write('\n')
+            file.write('            Starting TIS analysis\n')
+            file.write('============================================\n')
+            file.write('============================================\n')
+            file.write('                  _      ____   \n')
+            file.write('                 / \    | __ )  \n')
+            file.write('                / _ \   |  _ \  \n')
+            file.write('               / ___ \  | |_) | \n')
+            file.write('              /_/   \_\ |____/  \n')
+            file.write('\n')
+            file.flush()
+        elif part == 'BC':
+            file.write('============================================\n')
+            file.write('                ____     ____  \n')
+            file.write('               | __ )   / ___| \n')
+            file.write('               |  _ \  | |     \n')
+            file.write('               | |_) | | |___  \n')
+            file.write('               |____/   \____| \n')
+            file.write('\n')
+            file.flush()
+
+        return file
 
     def Rcte_per_Path(self,Histogramdf:list|ArrayLike,Trajectories:ArrayLike,Interfaces:list,State:list,Lavrg_neg:float,Probabilities:ArrayLike,**kwargs) -> list:
         '''
@@ -2616,32 +2641,6 @@ class reTIS:
 
         return dcA, dcB
     
-    def header_log(self,file,part:str):
-        if part == 'AB':
-            file.write('Analysis seed: ' + str(self.seed) + '\n')
-            file.write('\n')
-            file.write('            Starting TIS analysis\n')
-            file.write('============================================\n')
-            file.write('============================================\n')
-            file.write('                  _      ____   \n')
-            file.write('                 / \    | __ )  \n')
-            file.write('                / _ \   |  _ \  \n')
-            file.write('               / ___ \  | |_) | \n')
-            file.write('              /_/   \_\ |____/  \n')
-            file.write('\n')
-            file.flush()
-        elif part == 'BC':
-            file.write('============================================\n')
-            file.write('                ____     ____  \n')
-            file.write('               | __ )   / ___| \n')
-            file.write('               |  _ \  | |     \n')
-            file.write('               | |_) | | |___  \n')
-            file.write('               |____/   \____| \n')
-            file.write('\n')
-            file.flush()
-
-        return file
-    
     def get_results(self,Process_data:dict,Part:int):
         '''
         Calculate rate constants and probability of process in both directions using the results calculated with self.Main
@@ -2663,19 +2662,23 @@ class reTIS:
         if Part == 0:
             name_plot1 = str(self.Temp) + '_CombinedDensityofStates_A&B_process.pdf'
             name_plot2 = str(self.Temp) + '_CombinedDensityofStates_A&B_process_allCurves.pdf'
+            interfaz_1 = self.interfaz_index_finder(self.System_boundaries['A'])
+            interfaz_2 = self.interfaz_index_finder(self.System_boundaries['Bl'])
         elif Part == 1:
             name_plot1 = str(self.Temp) + '_CombinedDensityofStates_B&C_process.pdf'
             name_plot2 = str(self.Temp) + '_CombinedDensityofStates_B&C_process_allCurves.pdf'
+            interfaz_1 = self.interfaz_index_finder(self.System_boundaries['Bh'])
+            interfaz_2 = self.interfaz_index_finder(self.System_boundaries['C'])
         #? Obtained data ----------------------------------------------------------------------------------------
-        kABs        = Process_data['0_Rconstants']
-        kBAs        = Process_data['1_Rconstants']
+        kABs       = Process_data['0_Rconstants']
+        kBAs       = Process_data['1_Rconstants']
         Probof0in0 = Process_data['0_ProbFirstState']
         Probof0in1 = Process_data['0_ProbSecondState']
         Probof1in0 = Process_data['1_ProbFirstState']
         Probof1in1 = Process_data['1_ProbSecondState']
         PDensity0  = Process_data['0_ProbDensity']
         PDensity1  = Process_data['1_ProbDensity']
-        # ? Get the average value and the corresponding error to obtain the probaility of the process
+        # ? Get the average value and the corresponding error to obtain the probaility of the process -----------
         # .Averages .........................................................................
         mean_kABs = self.Unit_conversion*np.mean(kABs)
         mean_kBAs = self.Unit_conversion*np.mean(kBAs)
@@ -2696,7 +2699,11 @@ class reTIS:
         arr_pd11 = np.array(PDensity1)
         sem_PDensity0 = np.std(arr_pd01,axis=0)   
         sem_PDensity1 = np.std(arr_pd11,axis=0)   
-        #? Probability of process--------------------------------------------------------------------------------
+        #? Weighted average -------------------------------------------------------------------------------------
+        density_weights = np.array([1/(d_0**2+d_1**2) for d_0,d_1 in zip(sem_PDensity0,sem_PDensity1)])
+        sem_PDensity0[interfaz_1:] = density_weights[interfaz_1:]
+        sem_PDensity1[:interfaz_2] = density_weights[:interfaz_2]
+        #? Probability of process -------------------------------------------------------------------------------
         Partdensities, Cconstants = self.DetailedBalance(C1=mean_kABs,C2=mean_kBAs,P11=mean_Probof0in0,P12=mean_Probof0in1,P21=mean_Probof1in0,
                                             P22=mean_Probof1in1,Pd0=mean_PDensity0,Pd1=mean_PDensity1)
         dca, dcb                   = self.get_uncertainties(kAB=mean_kABs,kBA=mean_kBAs,I1=mean_Probof0in0,I2=mean_Probof0in1,I3=mean_Probof1in0,
@@ -2828,4 +2835,22 @@ class reTIS:
         plt.close()
 
         return
+    
+    def interfaz_index_finder(self,value:float):
+        '''
+        Find the index of the interface closest to the given value.
+
+        Parameters
+        ----------
+            value: float, value to find the closest interface.
+            
+        Returns
+        -------
+            i_index: int, index of the interface closest to the given value.
+        '''
+
+        condition = np.where(self.interfaces == value)
+        i_index   = condition[0][0] if len(condition[0]) > 0 else np.abs(self.interfaces - value).argmin()
+
+        return i_index
     
