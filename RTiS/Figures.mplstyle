@@ -29,12 +29,15 @@ ytick.labelsize:    11
 ytick.direction:    in
 
 #? Lines ---------------------------------------------
-lines.linewidth :   1.6
-lines.markersize :  5
-figure.autolayout:  True
+lines.linewidth :      1.6
+lines.markersize :     6
+lines.markeredgecolor: black        
+lines.markeredgewidth: 0.8
+figure.autolayout:     True
+markers.fillstyle: 	   full
 
 #? Legend --------------------------------------------
-legend.frameon:     True
+legend.frameon:     False
 legend.fancybox:    False
 legend.shadow:      False 
 legend.edgecolor:   black
