@@ -1135,6 +1135,7 @@ class reTIS:
         PIDplot      = {}
         ACFlagplot   = {}
         CrossingProbabilities_plot_list = []
+        np.random.seed(self.seed)
         for i in range(len(Path)):
             path        = Path[i]
             interfaces  = Interfaces[i]
@@ -2815,9 +2816,9 @@ class reTIS:
         return
     
     def do_AvgDensity_plot(self,density:list|ArrayLike,density_error:list|ArrayLike):
-        plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='^',markersize=3,mew=0.5)
-        plt.xlim(self.System_limits['In'],self.System_limits['Fn'])
-        plt.ylim(0,max(density)+max(density_error))
+        plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='o',markersize=2,mew=0.5)
+        plt.xlim(self.System_limits['In']-0.02,self.System_limits['Fn']+0.02)
+        plt.ylim(-1.9,max(density)+max(density_error)+1.9)
         plt.xlabel('Progression parameter ($\lambda$)')
         plt.ylabel('Probability density of states')
         namefig = str(self.Temp) + '_AverageDensityofStates_complete_process.pdf'
