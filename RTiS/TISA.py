@@ -2802,7 +2802,7 @@ class reTIS:
     def do_crossProb_plot(self,cp_list:list|ArrayLike):
         Names = ['AB','BA','BC','CB']
         for i,j in enumerate(cp_list):
-            plt.plot(range(1,len(j)+1),j,marker='^',linestyle='dashed',label=Names[i],fillstyle='none',markersize='7')
+            plt.plot(range(1,len(j)+1),j,marker='^',linestyle='dashed',label=Names[i],markersize='7')
         plt.xlabel('Ensemble')
         plt.ylabel('Crossing probability')
         plt.legend(title='Process')
@@ -2815,7 +2815,7 @@ class reTIS:
         return
     
     def do_AvgDensity_plot(self,density:list|ArrayLike,density_error:list|ArrayLike):
-        plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='^',fillstyle='none',markersize=3)
+        plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='^',markersize=3,mew=0.5)
         plt.xlim(self.System_limits['In'],self.System_limits['Fn'])
         plt.ylim(0,max(density)+max(density))
         plt.xlabel('Progression parameter ($\lambda$)')
