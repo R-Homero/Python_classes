@@ -80,8 +80,7 @@ class reTIS:
         return flog, datalog
 
     def variables(self):
-        if 'Figures.mplstyle' in os.listdir(self.path):
-            plt.style.use(self.Tisa_path/'Figures.mplstyle')
+        
         # .Define system limits and boundaries for simulation ...................................................
         system_l    = {'In':self.read_input['Start'],'Fn':self.read_input['End'],'N':self.read_input['N_inter']}
         if self.read_input['Ptype'] == 'Complete':
