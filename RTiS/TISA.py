@@ -2689,7 +2689,7 @@ class reTIS:
         sem_PDensity0  = np.std(arr_pd01,axis=0)   
         sem_PDensity1  = np.std(arr_pd11,axis=0)   
         #? Weighted average -------------------------------------------------------------------------------------
-        density_weights = np.array([1/(d_0**2+d_1**2) for d_0,d_1 in zip(sem_PDensity0,sem_PDensity1)])
+        density_weights = self.get_weighted_uncertainty(sem_PDensity0,sem_PDensity1) 
         sem_PDensity0[interfaz_1:]   = density_weights[interfaz_1:]
         sem_PDensity1[:interfaz_2+1] = density_weights[:interfaz_2+1]
         #? Probability of process -------------------------------------------------------------------------------
@@ -2924,3 +2924,22 @@ class reTIS:
         format_val = "%0."+str(digits_cientific)+"f" % value if not self.is_scientific_notation(value) else "%0."+str(digits)+"f" % value
 
         return format_val
+    
+    def get_weighted_uncertainty(self,errors_1:list|ArrayLike,errors_2:list|ArrayLike) -> list|ArrayLike:
+        '''
+        Calculate the weighted uncertainty of two lists of errors.
+
+        Parameters
+        ----------
+            errors_1: list, array with the first set of errors.
+            errors_2: list, array with the second set of errors.
+        
+        Returns
+        -------
+            weighted_errors: list, array with the weighted uncertainties.
+        '''
+        weighted_errors = np.array([1/(d_0**2)+1/(d_1**2) for d_0,d_1 in zip(errors_1,errors_2)])
+        weighted_errors = [1/np.sqrt(d) for d in weighted_errors]
+
+        return weighted_errors
+        
