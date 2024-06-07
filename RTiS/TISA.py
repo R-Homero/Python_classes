@@ -34,9 +34,9 @@ class reTIS:
         if isinstance(Path,dict):
             Path = pathlib.Path(Path)
         self.path         = Path
-        self.Figures_path = self.path/'Figures'
-        self.OutPath      = self.path/'OutFiles'
         self.read_input   = self.ReadInputFile()
+        self.Figures_path = self.read_input['Figures']
+        self.OutPath      = self.read_input['OutDir']
         self.seed         = self.read_input['Seed']
         self.System_limits,self.System_boundaries, self.AtNum, self.Temp, self.Unit_conversion = self.variables()
         self.interfaces, self.dx = np.linspace(self.System_limits['In'],self.System_limits['Fn'],self.System_limits['N'], retstep=True)
@@ -1052,8 +1052,10 @@ class reTIS:
         
         global pDensity
         # pDensity = {}
+        pDensity = 0
+        C_constants = {'cA':[],'cB':[]}
         if isinstance(C1,float):
-            C_constants = {'cA':[],'cB':[]}
+            pDensity = np.zeros(len(Pd0))
             cA_num = C2*P22 - C1*P21
             cA_den = C1*(P11 - P21) - C2*(P12 - P22)
             cA = cA_num/cA_den
@@ -1061,8 +1063,7 @@ class reTIS:
             pDensity =  cA*np.array(Pd0) + cB*np.array(Pd1)
             C_constants['cA'] = cA
             C_constants['cB'] = cB
-        elif isinstance(C1,list):
-            C_constants = {'cA':[],'cB':[]}
+        elif isinstance(C1, (list, np.ndarray)):
             pDensity = {}
             for collection in range(len(C1)):
                 cA_num = C2[collection]*P22[collection] - C1[collection]*P21[collection]
@@ -1447,7 +1448,7 @@ class reTIS:
             plt.cla()
             plt.close()    
         #?--------------------------------------------------------------------- 
-        #? Prob vs ID plot ---------------------------------------------------- 
+        #* Prob vs ID plot ---------------------------------------------------- 
         fwd_start = range(len(PIDplot[0]))
         bwd_start = range(len(PIDplot[0]),len(PIDplot[0])+len(PIDplot[1]))
         plt.plot(fwd_start,PIDplot[0], label='Forward')
@@ -1512,11 +1513,15 @@ class reTIS:
             with open(file_path/name_forward, 'wb') as f: np.save(f, PD0_1); f.close()
             with open(file_path/name_return, 'wb') as f: np.save(f, PD1_1); f.close()
         #!
-        #?--------------------------------------------------------------------- 
-        #? Obtain results of simulation --------------------------------------- 
-        densities, constants, ks = self.get_results(Process_data,Part)
+        #* ==================================================================== 
+        #* Obtain results of simulation ---------------------------------------
+        if self.read_input['Uncertainty'] == 'weighted' or self.read_input['Uncertainty'] == 'Weighted':
+            densities, constants, ks = self.get_results(Process_data,Part)
+            bootstrap_outputs = False
+        elif self.read_input['Uncertainty'] == 'bootstrap' or self.read_input['Uncertainty'] == 'Bootstrap':
+            densities, constants, ks, bootstrap_outputs = self.get_results_bootstrap(Process_data,Part)
 
-        return densities, constants, ks, CrossingProbabilities_plot_list
+        return densities, constants, ks, CrossingProbabilities_plot_list, bootstrap_outputs
 
     def get_FreeEnergy(self,DensityData:list|dict,**kwargs) -> ArrayLike:
         '''
@@ -1719,21 +1724,28 @@ class reTIS:
                 SystemInput_data[key]  = InputValue(lines_input[nl])
         
         if any(SystemInput_data['OutFiles'] == x for x in ['yes','Yes','YES']):
-            if not pathlib.Path(path / 'OutFiles').exists():
-                subprocess.run(["mkdir",path /'OutFiles/'])
-            SystemInput_data['FilePath'] = path / 'OutFiles/'
+            if 'OutDir' not in SystemInput_data.keys():
+                SystemInput_data['OutDir'] = path / 'OutFiles/'
+            else:
+                if SystemInput_data['OutDir'] == '.':
+                    SystemInput_data['OutDir'] = path / 'OutFiles'
+                path_out = pathlib.Path(SystemInput_data['OutDir'])
+                SystemInput_data['OutDir'] = path_out 
         
         if SystemInput_data['Figures'] == '.':
             SystemInput_data['Figures'] = path / 'Figures'
         elif SystemInput_data['Figures'] != '.':
             path_fig                    = pathlib.Path(SystemInput_data['Figures'])
-            SystemInput_data['Figures'] = path_fig / 'Figures'
+            SystemInput_data['Figures'] = path_fig 
 
         if not pathlib.Path(SystemInput_data['Figures']).exists():
             subprocess.run(["mkdir",SystemInput_data['Figures']])
 
         if not pathlib.Path(SystemInput_data['Figures']/'ACF').exists():
             subprocess.run(["mkdir",SystemInput_data['Figures']/'ACF'])
+
+        if not pathlib.Path(SystemInput_data['OutDir']).exists():
+            subprocess.run(["mkdir",SystemInput_data['OutDir']])
 
         if 'PlotType' not in SystemInput_data.keys():
             SystemInput_data['PlotType'] = 'Marker'
@@ -1750,11 +1762,15 @@ class reTIS:
         if 'Flux_units' not in SystemInput_data.keys():
             SystemInput_data['Flux_units'] = 'ns'
 
+        if 'Uncertainty' not in SystemInput_data.keys():
+            SystemInput_data['Uncertainty'] = 'weighted'
+
         return SystemInput_data
     
     def header_log(self,file,part:str):
         if part == 'AB':
             file.write('Analysis seed: ' + str(self.seed) + '\n')
+            file.write('Uncertainty method: ' + self.read_input['Uncertainty'] + '\n')
             file.write('\n')
             file.write('            Starting TIS analysis\n')
             file.write('============================================\n')
@@ -2945,4 +2961,138 @@ class reTIS:
         weighted_errors = [1/np.sqrt(d) for d in weighted_errors]
 
         return weighted_errors
+    
+    def get_results_bootstrap(self,Process_data:dict,Part:int):
+        '''
+        Calculate rate constants and probability of process in both directions using the results calculated with self.Main
+        
+        Parameters
+        ----------
+            Process_data: dict, dictionary created using reTIS.Main.
+
+        Returns
+        -------
+            density_array: np.array, array with the prability density of the simulation. First column contains the data and
+                second column the uncertainties.
+
+            constants_array: np.array, array with the constants cA, cB and their uncertainties. First element holds the constants dictionary, while
+                the second and third elements the corresponding uncertaintyies.
+
+            k_array: np.array, array with the mean rate constants kAB, kBA and their uncertainties. The order of the elements is: kAB, dkAB, kBA, dkBA.
+        '''
+        if Part == 0:
+            name_plot1 = str(self.Temp) + '_CombinedDensityofStates_A&B_process.pdf'
+            name_plot2 = str(self.Temp) + '_CombinedDensityofStates_A&B_process_allCurves.pdf'
+        elif Part == 1:
+            name_plot1 = str(self.Temp) + '_CombinedDensityofStates_B&C_process.pdf'
+            name_plot2 = str(self.Temp) + '_CombinedDensityofStates_B&C_process_allCurves.pdf'
+        #? Obtained data ----------------------------------------------------------------------------------------
+        kABs       = Process_data['0_Rconstants']
+        kBAs       = Process_data['1_Rconstants']
+        Probof0in0 = Process_data['0_ProbFirstState']
+        Probof0in1 = Process_data['0_ProbSecondState']
+        Probof1in0 = Process_data['1_ProbFirstState']
+        Probof1in1 = Process_data['1_ProbSecondState']
+        PDensity0  = Process_data['0_ProbDensity']
+        PDensity1  = Process_data['1_ProbDensity']
+        #? Probability of process -------------------------------------------------------------------------------
+        kABs                      = self.Unit_conversion*np.array(kABs)
+        kBAs                      = self.Unit_conversion*np.array(kBAs)
+        Partdensities, Cconstants = self.DetailedBalance(C1=kABs,C2=kBAs,P11=Probof0in0,P12=Probof0in1,P21=Probof1in0,
+                                            P22=Probof1in1,Pd0=PDensity0,Pd1=PDensity1)
+        bootstrap_output          = [Partdensities, Cconstants, kABs, kBAs]
+        #* Mean probability of process for plot and log files ---------------------------------------------------
+        #? Get the average value and the corresponding error to obtain the probaility of the process ------------
+        # .Averages .........................................................................
+        mean_kABs       = np.mean(kABs)
+        mean_kBAs       = np.mean(kBAs)
+        mean_Probof0in0 = np.mean(Probof0in0) 
+        mean_Probof0in1 = np.mean(Probof0in1)
+        mean_Probof1in0 = np.mean(Probof1in0)
+        mean_Probof1in1 = np.mean(Probof1in1)
+        mean_PDensity0  = np.mean(PDensity0,axis=0)
+        mean_PDensity1  = np.mean(PDensity1,axis=0)
+        # .Standard errors ...................................................................
+        sem_kABs       = self.Unit_conversion*np.std(kABs)   
+        sem_kBAs       = self.Unit_conversion*np.std(kBAs)   
+        sem_Probof0in0 = np.std(Probof0in0)     
+        sem_Probof0in1 = np.std(Probof0in1)     
+        sem_Probof1in0 = np.std(Probof1in0)     
+        sem_Probof1in1 = np.std(Probof1in1)     
+        arr_pd01       = np.array(PDensity0)
+        arr_pd11       = np.array(PDensity1)
+        sem_PDensity0  = np.std(arr_pd01,axis=0)   
+        sem_PDensity1  = np.std(arr_pd11,axis=0)   
+        Partdensities_plot, Cconstants_plot = self.DetailedBalance(C1=mean_kABs,C2=mean_kBAs,P11=mean_Probof0in0,P12=mean_Probof0in1,P21=mean_Probof1in0,
+                                                                P22=mean_Probof1in1,Pd0=mean_PDensity0,Pd1=mean_PDensity1)
+        dca, dcb                            = self.get_uncertainties(kAB=mean_kABs,kBA=mean_kBAs,I1=mean_Probof0in0,I2=mean_Probof0in1,I3=mean_Probof1in0,
+                                                                    I4=mean_Probof1in1,dKAB=sem_kABs,dKBA=sem_kBAs,dI1=sem_Probof0in0,dI2=sem_Probof0in1,
+                                                                    dI3=sem_Probof1in0,dI4=sem_Probof1in1)
+        dPartdensities  = [np.sqrt((mean_PDensity0[i]*dca)**2 + (mean_PDensity1[i]*dcb)**2 + (Cconstants_plot['cA']*sem_PDensity0[i])**2 + (Cconstants_plot['cB']*sem_PDensity1[i])**2) for i in range(len(mean_PDensity0))]
+        density_array   = np.zeros((len(Partdensities_plot),2))
+        constants_array = [0,0,0]
+        k_array         = [0,0,0,0]
+        # .Detailed balance constants and uncertainties for file.................................................
+        a =  "%0.4f" % Cconstants_plot['cA']
+        b =  "%0.4f" % Cconstants_plot['cB']
+        sem_a_file = "%0.2e" % dca if self.is_scientific_notation(dca) else "%0.ff" % dca
+        sem_b_file = "%0.2e" % dcb if self.is_scientific_notation(dcb) else "%0.ff" % dcb
+        # .Combined density plot ................................................................................
+        plt.plot(self.interfaces,Partdensities_plot)
+        plt.xlim(self.System_limits['In'],self.System_limits['Fn'])
+        plt.ylim(0,max(Partdensities_plot))
+        plt.xlabel('Progression parameter ($\lambda$)')
+        plt.ylabel('Probability density of states')
+        plt.savefig(self.Figures_path / name_plot1)
+        plt.clf()
+        plt.cla()
+        plt.close()
+        # .Combined and separated densities plot ...............................................................
+        plt.errorbar(self.interfaces,Partdensities_plot,yerr=dPartdensities,label='c$_A$AB + c$_B$BA', fmt='',elinewidth=0.3,alpha=0.97,marker='^',fillstyle='none',markersize=3)
+        plt.errorbar(self.interfaces,Cconstants_plot['cA']*np.array(mean_PDensity0),yerr=sem_PDensity0,label='c$_A$AB. c$_A$ = ' + str(a), fmt='',elinewidth=0.3,alpha=0.97,marker='d',fillstyle='none',markersize=3)
+        plt.errorbar(self.interfaces,Cconstants_plot['cB']*np.array(mean_PDensity1),yerr=sem_PDensity1,label='c$_B$BA. c$_B$ = ' + str(b), fmt='',elinewidth=0.3,alpha=0.97,marker='o',fillstyle='none',markersize=3)
+        plt.xlim(self.System_limits['In'],self.System_limits['Fn'])
+        plt.ylim(0,max(([max(Partdensities_plot),max(mean_PDensity0),max(mean_PDensity1)])))
+        plt.xlabel('Progression parameter ($\lambda$)')
+        plt.ylabel('Probability density of states')
+        plt.legend()
+        plt.savefig(self.Figures_path / name_plot2)
+        plt.clf()
+        plt.cla()
+        plt.close()
+        #? Write to file----------------------------------------------------------------------------------------
+        self.flog.write('============================================\n')
+        self.flog.write('Detailed balance constants\n')
+        self.flog.write('   cA:                            ' + str(Cconstants_plot['cA']) + '\n')
+        self.flog.write('   cB:                            ' + str(Cconstants_plot['cB']) + '\n')
+        self.flog.flush()
+        if self.read_input['Ptype'] == 'Complete':
+            self.datalog.write('=======================================================\n')
+            self.datalog.write('Detailed balance constants\n')
+            self.datalog.write('cA:                               ' + str(a) + " +/- "+ str(sem_a_file) +'\n')
+            self.datalog.write('cB:                               ' + str(b) + " +/- "+ str(sem_b_file) + '\n')
+            self.datalog.flush()
+            self.datalog.write('\n')
+            if Part == 0:
+                self.datalog.write('#######################################################\n')
+                self.datalog.write('#######################################################\n')
+                self.datalog.write('\n')
+                self.datalog.write('Second set of interfaces\n')
+                self.datalog.write('\n')
+                self.datalog.flush()
+            elif Part ==1:
+                self.datalog.write('\n')
+                self.datalog.write('#######################################################\n')
+                self.datalog.write('#######################################################\n')
+                self.datalog.write('Final merge detailed balance constants\n')
+                self.datalog.write('\n')
+                self.datalog.flush()
+        else:
+            self.datalog.write('=======================================================\n')
+            self.datalog.write('Detailed balance constants\n')
+
+        self.flog.close()
+        self.datalog.close()
+
+        return density_array, constants_array, k_array, bootstrap_output
         
