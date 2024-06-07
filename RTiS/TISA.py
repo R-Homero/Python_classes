@@ -2812,10 +2812,8 @@ class reTIS:
         return
     
     def do_AvgDensity_plot(self,density:list|ArrayLike,density_error:list|ArrayLike):
-        with open(self.OutPath/'Avg_density.npy', 'wb') as f: np.save(f, np.array(density)); f.close()
-        with open(self.OutPath/'Avg_density_err.npy', 'wb') as f: np.save(f, np.array(density_error)); f.close()
-        max_density       = max(density) #np.nan_to_num(density, nan=0.0, posinf=0.0, neginf=0.0))
-        max_density_error = max(density_error) #np.nan_to_num(density_error, nan=0.0, posinf=0.0, neginf=0.0))
+        max_density       = max(np.nan_to_num(density, nan=0.0, posinf=0.0, neginf=0.0))
+        max_density_error = max(np.nan_to_num(density_error, nan=0.0, posinf=0.0, neginf=0.0))
         
         plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='o',markersize=2,mew=0.5)
         plt.xlim(self.System_limits['In']-0.02,self.System_limits['Fn']+0.02)
