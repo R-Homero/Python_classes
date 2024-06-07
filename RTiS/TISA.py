@@ -2964,7 +2964,9 @@ class reTIS:
     
     def get_results_bootstrap(self,Process_data:dict,Part:int):
         '''
-        Calculate rate constants and probability of process in both directions using the results calculated with self.Main
+        Calculate rate constants and probability of process in both directions using the results calculated with self.Main for 
+        each individual key of the Process_data dictionary, compared to self.get_results wich gets the result using the average 
+        value of each quantity.
         
         Parameters
         ----------
@@ -2972,13 +2974,18 @@ class reTIS:
 
         Returns
         -------
-            density_array: np.array, array with the prability density of the simulation. First column contains the data and
-                second column the uncertainties.
+            density_array: np.array, array filled with zeros
 
-            constants_array: np.array, array with the constants cA, cB and their uncertainties. First element holds the constants dictionary, while
-                the second and third elements the corresponding uncertaintyies.
+            constants_array: np.array, array filled with zeros
 
-            k_array: np.array, array with the mean rate constants kAB, kBA and their uncertainties. The order of the elements is: kAB, dkAB, kBA, dkBA.
+            k_array: np.array, array filled with zeros
+
+            bootstrap_output: list, list with the results of the bootstrap analysis. The order of the elements is: Partdensities, Cconstants, kABs, kBAs.
+
+        Comments
+        --------
+            density_array, constants_array and k_array are filled with zeros because TIS_analysis only requires the bootstrap_output list to final detailed
+            balance merge and uncertainty calculation.
         '''
         if Part == 0:
             name_plot1 = str(self.Temp) + '_CombinedDensityofStates_A&B_process.pdf'
