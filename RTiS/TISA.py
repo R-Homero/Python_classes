@@ -166,7 +166,7 @@ class reTIS:
         PathBank = np.concatenate([val for val in d.values()]) 
         #! 
         self.flog.write('-~- WARNING: Histogram bins fixed to ' + str(hist_bins) + ' -~-\n')
-        Paths_complete_info =self.DoEnsembles(Histograma[1],d,Interfaces)
+        Paths_complete_info =self.do_ensembles(Histograma[1],d,Interfaces)
         self.flog.write('Ensembles created\n')
         duration = timedelta(seconds=time.perf_counter()-starttime)
         self.flog.write('   Time :'+ str(duration)+'\n')
@@ -797,7 +797,7 @@ class reTIS:
         
         return E0mean, Basis_df, categories
 
-    def DoEnsembles(self,Energydf:list|ArrayLike,Trajectories:ArrayLike|dict,Interfaces:list) -> tuple[dict,dict,list,dict]:
+    def do_ensembles(self,Energydf:list|ArrayLike,Trajectories:ArrayLike|dict,Interfaces:list) -> tuple[dict,dict,list,dict]:
         '''
         Assings the initial probability to the paths (or trajectories) of the input argument.
 
@@ -1252,7 +1252,7 @@ class reTIS:
                     Newpaths[index,4] = prob
                 else:
                     Newpaths[index,4] = prob.values[0] 
-            New_ensembles                 = self.DoEnsembles(Energydf=Histograma[1],Trajectories=Newpaths,Interfaces=interfaces)
+            New_ensembles                 = self.do_ensembles(Energydf=Histograma[1],Trajectories=Newpaths,Interfaces=interfaces)
             Ws_i                          = self.Weights(Z_values=New_ensembles[2],Prints=True)
             CrossingProb, SeparatedValues = self.CrossingProbability(Ensembles=New_ensembles[1],Interfaces=interfaces,Weights=Ws_i,PerEnsemble=True)
             # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -1266,7 +1266,7 @@ class reTIS:
             for new_i in new_ensembles_groups:
                 indeces                       = [int(i) for i in new_i]
                 traj_i                        = Newpaths[indeces]
-                Ensembles_i                   = self.DoEnsembles(Energydf=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
+                Ensembles_i                   = self.do_ensembles(Energydf=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
                 ws_i                          = self.Weights(Z_values=Ensembles_i[2],Prints=False)
                 Output_i = self.CrossingProbability(Ensembles=Ensembles_i[1],Interfaces=interfaces,Weights=ws_i,PerEnsemble=True,Break_decision=True)
                 if Output_i:
@@ -1290,7 +1290,7 @@ class reTIS:
                     for new_i in new_ensembles_groups:
                         indeces               = [int(i) for i in new_i]
                         traj_i                = Newpaths[indeces]
-                        Ensembles_i           = self.DoEnsembles(Energydf=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
+                        Ensembles_i           = self.do_ensembles(Energydf=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
                         ws_i                  = self.Weights(Z_values=Ensembles_i[2],Prints=False)
                         Output_i              = self.CrossingProbability(Ensembles=Ensembles_i[1],Interfaces=interfaces,Weights=ws_i,PerEnsemble=True,Break_decision=True)
                         if Output_i:
@@ -2828,7 +2828,7 @@ class reTIS:
 
         return
     
-    def do_AvgDensity_plot(self,density:list|ArrayLike,density_error:list|ArrayLike):
+    def do_avgDensity_plot(self,density:list|ArrayLike,density_error:list|ArrayLike):
         max_density       = max(np.nan_to_num(density, nan=0.0, posinf=0.0, neginf=0.0))
         max_density_error = max(np.nan_to_num(density_error, nan=0.0, posinf=0.0, neginf=0.0))
         
