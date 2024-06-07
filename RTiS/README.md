@@ -2,6 +2,7 @@
 # Version 2024-June-6.
 
 reTIS class
+-----------
 
 Contains all the functions needed to calculate the free energy of a pyRETIS Molecular Dynamics simulation with LAMMPS.
 Two files are necessary to run the calculations: 
