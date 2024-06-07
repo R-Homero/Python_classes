@@ -1506,7 +1506,7 @@ class reTIS:
         plt.close()
 
         if 'FilePath' in self.read_input.keys():
-            file_path = self.read_input['FilePath']
+            file_path = self.OutPath
             name_forward = 'Density_forward_A&B.npy' if Part == 0 else 'Density_forward_B&C.npy'
             name_return  = 'Density_return_A&B.npy' if Part == 0 else 'Density_return_B&C.npy'
             with open(file_path/name_forward, 'wb') as f: np.save(f, PD0_1); f.close()
@@ -2812,21 +2812,23 @@ class reTIS:
         return
     
     def do_AvgDensity_plot(self,density:list|ArrayLike,density_error:list|ArrayLike):
-        max_density       = max(np.nan_to_num(density, nan=0.0, posinf=0.0, neginf=0.0))
-        max_density_error = max(np.nan_to_num(density_error, nan=0.0, posinf=0.0, neginf=0.0))
+        with open(self.OutPath/'Avg_density.npy', 'wb') as f: np.save(f, np.array(density)); f.close()
+        with open(self.OutPath/'Avg_density_err.npy', 'wb') as f: np.save(f, np.array(density_error)); f.close()
+        max_density       = max(density) #np.nan_to_num(density, nan=0.0, posinf=0.0, neginf=0.0))
+        max_density_error = max(density_error) #np.nan_to_num(density_error, nan=0.0, posinf=0.0, neginf=0.0))
+        
+        plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='o',markersize=2,mew=0.5)
+        plt.xlim(self.System_limits['In']-0.02,self.System_limits['Fn']+0.02)
+        plt.ylim(-1.9,max_density+max_density_error+1.9)
+        plt.xlabel('Progression parameter ($\lambda$)')
+        plt.ylabel('Probability density of states')
+        namefig = str(self.Temp) + '_AverageDensityofStates_complete_process.pdf'
+        plt.savefig(self.Figures_path / namefig)
+        plt.clf()
+        plt.cla()
+        plt.close()
 
-        # plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='o',markersize=2,mew=0.5)
-        # plt.xlim(self.System_limits['In']-0.02,self.System_limits['Fn']+0.02)
-        # plt.ylim(-1.9,max_density+max_density_error+1.9)
-        # plt.xlabel('Progression parameter ($\lambda$)')
-        # plt.ylabel('Probability density of states')
-        # namefig = str(self.Temp) + '_AverageDensityofStates_complete_process.pdf'
-        # plt.savefig(self.Figures_path / namefig)
-        # plt.clf()
-        # plt.cla()
-        # plt.close()
-
-        return max_density,max_density_error
+        return 
     
     def interfaz_index_finder(self,value:float):
         '''
@@ -2919,10 +2921,13 @@ class reTIS:
         -------
             format_val: str, formatted number.
         '''
-        digits_cientific = kwargs.get('digits_cientific',4)
-        digits           = kwargs.get('digits',2)
-        format_val = "%0."+str(digits_cientific)+"f" % value if not self.is_scientific_notation(value) else "%0."+str(digits)+"f" % value
+        digits_cientific = kwargs.get('digits_cientific',2)
+        digits           = kwargs.get('digits',4)
 
+        format_not_sc = "{:." + str(digits) + "f}"
+        format_sc     = "{:." + str(digits_cientific) + "e}"
+        format_val = format_not_sc.format(value) if not self.is_scientific_notation(value) else format_sc.format(value)
+        
         return format_val
     
     def get_weighted_uncertainty(self,errors_1:list|ArrayLike,errors_2:list|ArrayLike) -> list|ArrayLike:
