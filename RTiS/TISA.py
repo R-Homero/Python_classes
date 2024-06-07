@@ -40,6 +40,7 @@ class reTIS:
         self.seed         = self.read_input['Seed']
         self.System_limits,self.System_boundaries, self.AtNum, self.Temp, self.Unit_conversion = self.variables()
         self.interfaces, self.dx = np.linspace(self.System_limits['In'],self.System_limits['Fn'],self.System_limits['N'], retstep=True)
+        self.main_parameters = self.get_Main_parameters()
         
         return 
 
@@ -3103,3 +3104,30 @@ class reTIS:
 
         return density_array, constants_array, k_array, bootstrap_output
         
+    def get_Main_parameters(self)-> list:
+        '''
+        Get the parameters to be used in the Main function of reTIS.
+        
+        Parameters
+        ----------
+            None
+
+        Returns
+        -------
+            parameters: list, list with the parameters to be used in the Main function of reTIS.
+        '''
+        parameters  = []
+        Directions  = [True,False]
+        values = [*self.System_boundaries.values()]
+        params_to_get = 4 if self.read_input['Ptype'] == 'Complete' else 2
+
+        for i in range(0,params_to_get,2):
+            Part = i if i == 0 else 1
+            dir  = 'AB' if Part == 0 else 'BC'
+            paths           = natsorted([ f.path + '/' for f in os.scandir(self.read_input['Process'+dir]) if f.is_dir()])
+            interfaces_go   = np.linspace(values[i],values[i+1],10)
+            interfaces_back = np.linspace(1-values[i+1],1-values[i],10)
+            interfaz        = [interfaces_go, interfaces_back]
+            parameters.append([paths,Directions,Part,interfaz])
+        
+        return parameters
