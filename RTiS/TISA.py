@@ -2690,8 +2690,8 @@ class reTIS:
         sem_PDensity1  = np.std(arr_pd11,axis=0)   
         #? Weighted average -------------------------------------------------------------------------------------
         density_weights = self.get_weighted_uncertainty(sem_PDensity0,sem_PDensity1) 
-        sem_PDensity0[interfaz_1:]   = density_weights[interfaz_1:]
-        sem_PDensity1[:interfaz_2+1] = density_weights[:interfaz_2+1]
+        sem_PDensity0[interfaz_1:interfaz_2+1]   = density_weights[interfaz_1:interfaz_2+1]
+        sem_PDensity1[interfaz_1:interfaz_2+1] = density_weights[interfaz_1:interfaz_2+1]
         #? Probability of process -------------------------------------------------------------------------------
         Partdensities, Cconstants = self.DetailedBalance(C1=mean_kABs,C2=mean_kBAs,P11=mean_Probof0in0,P12=mean_Probof0in1,P21=mean_Probof1in0,
                                             P22=mean_Probof1in1,Pd0=mean_PDensity0,Pd1=mean_PDensity1)
