@@ -2812,9 +2812,12 @@ class reTIS:
         return
     
     def do_AvgDensity_plot(self,density:list|ArrayLike,density_error:list|ArrayLike):
+        max_density       = max([d for d in density if np.abs(d) != np.inf or d != np.nan])
+        max_density_error = max([d for d in density_error if np.abs(d) != np.inf or d != np.nan])
+        
         plt.errorbar(self.interfaces,density, yerr = density_error, fmt='',elinewidth=0.3,alpha=0.97,marker='o',markersize=2,mew=0.5)
         plt.xlim(self.System_limits['In']-0.02,self.System_limits['Fn']+0.02)
-        plt.ylim(-1.9,max(density)+max(density_error)+1.9)
+        plt.ylim(-1.9,max_density+max_density_error+1.9)
         plt.xlabel('Progression parameter ($\lambda$)')
         plt.ylabel('Probability density of states')
         namefig = str(self.Temp) + '_AverageDensityofStates_complete_process.pdf'
