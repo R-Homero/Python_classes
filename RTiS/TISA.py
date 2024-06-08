@@ -723,7 +723,7 @@ class reTIS:
 
         return Bootstrap_collections
     
-    def HistogramData(self,Energies:ArrayLike,n_bins:int,Part:bool,Direction:bool) -> tuple[float,pd.DataFrame,pd.IntervalIndex]:
+    def get_histogramData(self,Energies:ArrayLike,n_bins:int,Part:bool,Direction:bool) -> tuple[float,pd.DataFrame,pd.IntervalIndex]:
         '''
         Creates a normalized energy histogram with passed list of energies.
 
@@ -754,10 +754,9 @@ class reTIS:
         '''
         #* Ei - Emean
         E0mean = np.nanmean(Energies)
-        E_Emean = Energies - np.nanmean(Energies) #np.abs(Energies - np.nanmean(Energies)) 
+        E_Emean = Energies - np.nanmean(Energies)
         index = range(len(E_Emean))
         HistogramData_df=pd.DataFrame(E_Emean, columns=[str(float(np.nanmean(Energies)))], index= index) 
-        # HistogramData_df.to_csv(path + 'Energy_000.csv')
         #* Create histogram bins
         bins       = pd.cut(HistogramData_df.iloc[:,0], n_bins,  duplicates='drop',right=True,include_lowest=True)
         categories = bins.drop_duplicates(keep='first').cat.categories
@@ -773,14 +772,6 @@ class reTIS:
         Basis_df['Bins'] = categories
         Basis_df['Freq'] = counts
         #* Plot histogram
-        #? Global plot format ---------------------------------------------
-        # mpl.rcParams["font.family"] = "monospace"
-        # mpl.rcParams['axes.titlesize'] = 15
-        # plt.rcParams['hatch.linewidth'] = 0.7
-        # plt.rcParams['axes.linewidth'] = 0.5
-        # plt.style.use('tableau-colorblind10') 
-        # plt.tick_params(axis='both',direction='inout',length=6,width=0.5,labelsize=11,which='major', top=False, right=False)
-        #?--------------------------------------------------------------------- 
         plt.hist(HistogramData_df.iloc[:,0],bins=n_bins)
         plt.xlabel('$E_0-\langle E_0\\rangle$', size=12)
         plt.ylabel('$\\rho[E_0-\langle E_0\\rangle]$', size=12)
@@ -2219,7 +2210,7 @@ class reTIS:
         
         Part = State[0]
         Direction = State[1]
-        Histograma_data = self.HistogramData(Energies=Energies,n_bins=n_bins,Part=Part,Direction=Direction)
+        Histograma_data = self.get_histogramData(Energies=Energies,n_bins=n_bins,Part=Part,Direction=Direction)
 
         return Histograma_data
 
