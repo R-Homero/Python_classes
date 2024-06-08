@@ -845,7 +845,7 @@ class reTIS:
 
         return dict_ensembles, Ensemble_array, Zs, ProbIDPlot_array
 
-    def get_reweightedProbability2(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
+    def get_reweighted_probability2(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
         '''
         Returns the reweighted probability for all accepted paths of the simulation. 
 
@@ -907,7 +907,7 @@ class reTIS:
         #?['Rprobability', 'lavrg_plus'] 
         return Enses, l_avrg_plus
     
-    def get_reweightedProbability(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
+    def get_reweighted_probability(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
         '''
         Returns the reweighted probability for all accepted paths of the simulation. 
 
@@ -1247,7 +1247,7 @@ class reTIS:
             self.flog.flush()
             self.flog.write('Starting reweighted probability calculation\n')
             starttime     = time.perf_counter()
-            Rwprobability =  self.get_reweightedProbability(Interfaces=interfaces,Ensembles=Paths_complete_info[1],Weights=Ws_i)
+            Rwprobability =  self.get_reweighted_probability(Interfaces=interfaces,Ensembles=Paths_complete_info[1],Weights=Ws_i)
             duration      = timedelta(seconds=time.perf_counter()-starttime)
             self.flog.write('-- Reweighted probability calculated --\n')
             self.flog.write('   Time : ' + str(duration) + '\n')
@@ -1385,7 +1385,7 @@ class reTIS:
             # mean_cross_p_ensemble = [np.mean(Values_p_ensemble[:,i]) for i in range(Columns)]
             # sem_cross_p_ensemble = [np.std(Values_p_ensemble[:,i])/np.sqrt(Rows) for i in range(Columns)]
             # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-            Rwprobability                 = self.get_reweightedProbability(Interfaces=interfaces,Ensembles=New_ensembles[1],Weights=Ws_i)
+            Rwprobability                 = self.get_reweighted_probability(Interfaces=interfaces,Ensembles=New_ensembles[1],Weights=Ws_i)
             Cross_times_lambdas           = self.CrossingTimesLambda(Path=path,InterfacesData=System_limits)
             Allpaths                      = self.CombinedNormalization(Ensembles_paths=Rwprobability[0],Starting_basis=Newbasis)
             CrossingProbabilities_plot_list.append(SeparatedValues)
