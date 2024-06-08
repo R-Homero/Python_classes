@@ -6,6 +6,8 @@ from datetime           import timedelta
 from matplotlib         import pyplot as plt
 from numpy.typing       import ArrayLike
 from concurrent.futures import ProcessPoolExecutor
+from numba 		 		import jit
+from numba.typed 		import List
 import numpy    as np
 import pandas   as pd
 import subprocess
@@ -707,7 +709,6 @@ class reTIS:
                 Bootstrap_collections[col] = Original_package[r_choice]
         
         elif isinstance(IData,dict):
-            # Original_package = dict([(k,np.array(v)) for k,v in IData.items()])
             Original_package = IData
             Bootstrap_collections[0] = Original_package
             for col in range(1,Bootstrap_cycles+1):
@@ -717,7 +718,6 @@ class reTIS:
                     Paths = len(IData[key])
                     P_weights = IData[key][:,1]
                     r_choice = np.random.choice(Paths,Paths,replace=True,p=P_weights)
-                    # a = [rnd.randrange(Paths) for n in range(Paths)]
                     Rand_dict[key] = IData[key][r_choice]
                 Bootstrap_collections[col] = Rand_dict
 
@@ -845,7 +845,7 @@ class reTIS:
 
         return dict_ensembles, Ensemble_array, Zs, ProbIDPlot_array
 
-    def ReweightedProbability(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
+    def get_reweightedProbability2(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
         '''
         Returns the reweighted probability for all accepted paths of the simulation. 
 
@@ -905,6 +905,74 @@ class reTIS:
         Enses = np.array(list(zip(LambdasofPaths,PathsReweighted)))
         #? Rprobability -> (l_max,Rprob) 
         #?['Rprobability', 'lavrg_plus'] 
+        return Enses, l_avrg_plus
+    
+    def get_reweightedProbability(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
+        '''
+        Returns the reweighted probability for all accepted paths of the simulation. 
+
+        Parameters
+        ----------
+        Interfaces: list
+                Original interfaces between staable states.
+        Ensembles: dict
+                Ensembles of accepted paths.
+        Weights: list
+                Probability weights.
+
+        Returns
+        -------
+        Enses: ArrayLike
+                Array with reweighted probability for each accepted path. Maximum order parameter used as
+                identifier.
+        l_avrg_plus: float
+                Average length of paths in ensemble 0
+        '''
+        #* Reweighted probabilities
+        # The first element of the Ensemble_array array contains all the accepted paths, as all  
+        # have lambda_max > first_interface. The function iterates over those data points
+        # and creates a list with the weighted probabilities for each path on all the corresponding 
+        # ensembles it crosses. The list elements are summed and appended to PathsReweighted. This
+        # list has the property of len(PathsReweighted) == len(Ensemble_array[0]). Moreover, the order
+        # of the paths probabilities are naturally the same as in Ensemble_array[0]
+        
+        @jit(nopython=True, fastmath=True)
+        def reweighted_path(a,Ensembles,Interfaces,Weights):
+            PtsRwtd = []
+            LmbdsPs = []
+            for i in a[:,1]:
+                proba = 0
+                hm = []
+                for j in range(len(Ensembles)-1):
+                    #* Find if value is in ensemble
+                    condition = np.where(Ensembles[j][:,1] == i) 
+                    dat_i = Ensembles[j][condition]
+                    test = len(Ensembles[j][Ensembles[j][:,1] == i])
+                    if test >= 1:
+                        #* Take probability and g-selector (bin) to make W*g*P_A
+                        lamb0 = dat_i[0,1]
+                        prob = dat_i[0,4]
+                        if lamb0 >= Interfaces[-1]:
+                            bin = np.int64(9)
+                        else:
+                            bin = np.digitize(np.array([dat_i[0,1]]), Interfaces, right=True)[0]
+                        proba += Weights[bin-1]*prob  
+                        hm.append(Weights[bin-1]*prob) 
+                    if j == 0: LmbdsPs.append(np.float64(dat_i[0,1]))
+                #* Reweighted probability 
+                PtsRwtd.append(np.float64(sum(hm)))
+            return PtsRwtd, LmbdsPs
+
+        Ensembles_list= list(Ensembles.values())
+        a = Ensembles_list[0]
+        Interfaces_array = np.array(Interfaces, dtype=np.float64)
+        Weights_array = np.array(Weights, dtype=np.float64)
+        #? cycle, o_parameter, length, energy, initial_probability
+        l_avrg_plus = np.average(a[:,2])
+        PathsReweighted, LambdasofPaths = reweighted_path(a,Ensembles_list,Interfaces_array,Weights_array)
+        Enses = np.array(list(zip(LambdasofPaths,PathsReweighted)))
+        #? Return: [(l_max,Rprob), 'lavrg_plus'] 
+		
         return Enses, l_avrg_plus
 
     def CombinedNormalization(self,Ensembles_paths:ArrayLike,Starting_basis:ArrayLike) -> ArrayLike:
@@ -1179,7 +1247,7 @@ class reTIS:
             self.flog.flush()
             self.flog.write('Starting reweighted probability calculation\n')
             starttime     = time.perf_counter()
-            Rwprobability =  self.ReweightedProbability(Interfaces=interfaces,Ensembles=Paths_complete_info[1],Weights=Ws_i)
+            Rwprobability =  self.get_reweightedProbability(Interfaces=interfaces,Ensembles=Paths_complete_info[1],Weights=Ws_i)
             duration      = timedelta(seconds=time.perf_counter()-starttime)
             self.flog.write('-- Reweighted probability calculated --\n')
             self.flog.write('   Time : ' + str(duration) + '\n')
@@ -1317,7 +1385,7 @@ class reTIS:
             # mean_cross_p_ensemble = [np.mean(Values_p_ensemble[:,i]) for i in range(Columns)]
             # sem_cross_p_ensemble = [np.std(Values_p_ensemble[:,i])/np.sqrt(Rows) for i in range(Columns)]
             # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-            Rwprobability                 = self.ReweightedProbability(Interfaces=interfaces,Ensembles=New_ensembles[1],Weights=Ws_i)
+            Rwprobability                 = self.get_reweightedProbability(Interfaces=interfaces,Ensembles=New_ensembles[1],Weights=Ws_i)
             Cross_times_lambdas           = self.CrossingTimesLambda(Path=path,InterfacesData=System_limits)
             Allpaths                      = self.CombinedNormalization(Ensembles_paths=Rwprobability[0],Starting_basis=Newbasis)
             CrossingProbabilities_plot_list.append(SeparatedValues)
