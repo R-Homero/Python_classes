@@ -1725,7 +1725,7 @@ class reTIS:
 
         return Rconstant, p_pro_in_A, p_pro_in_B, pDensity, flux
     
-    def ReadInputFile(self) -> dict:
+    def read_input_file(self) -> dict:
         '''
         Parameters
         ----------
