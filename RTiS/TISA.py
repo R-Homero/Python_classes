@@ -36,7 +36,7 @@ class reTIS:
         if isinstance(Path,dict):
             Path = pathlib.Path(Path)
         self.path         = Path
-        self.read_input   = self.ReadInputFile()
+        self.read_input   = self.read_input_file()
         self.Figures_path = self.read_input['Figures']
         self.OutPath      = self.read_input['OutDir']
         self.seed         = self.read_input['Seed']
@@ -1197,14 +1197,14 @@ class reTIS:
             sufix = str(Part)+'_Forward' if direction == True else str(Part)+'_Return'
             self.flog, self.datalog = self.log_files(log_name='Tisa.log_' + sufix,data_name='Constants.log_' + sufix,mode='ow')
             if direction == True and Part == 0:
-                self.header_log(file=self.flog,part='AB')
+                self.write_header_log(file=self.flog,part='AB')
                 if self.read_input['Ptype'] == 'Complete':
                     self.datalog.write('\n')
                     self.datalog.write('First set of interfaces\n')
                     self.datalog.write('\n')
                     self.datalog.flush()
             elif direction == True and Part == 1:
-                self.header_log(file=self.flog,part='BC')
+                self.write_header_log(file=self.flog,part='BC')
             self.flog.write('============================================\n')
             self.flog.write('============================================\n')
             self.flog.write('\n')
