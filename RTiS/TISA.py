@@ -1827,7 +1827,7 @@ class reTIS:
 
         return SystemInput_data
     
-    def header_log(self,file,part:str):
+    def write_header_log(self,file,part:str):
         if part == 'AB':
             file.write('Analysis seed: ' + str(self.seed) + '\n')
             file.write('Uncertainty method: ' + self.read_input['Uncertainty'] + '\n')
