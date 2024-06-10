@@ -1253,7 +1253,7 @@ class reTIS:
                 else:
                     Newpaths[index,4] = prob.values[0] 
             New_ensembles                 = self.do_ensembles(Energydf=Histograma[1],Trajectories=Newpaths,Interfaces=interfaces)
-            Ws_i                          = self.Weights(Z_values=New_ensembles[2],Prints=True)
+            Ws_i                          = self.get_weights(Z_values=New_ensembles[2],Prints=True)
             CrossingProb, SeparatedValues = self.CrossingProbability(Ensembles=New_ensembles[1],Interfaces=interfaces,Weights=Ws_i,PerEnsemble=True)
             # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
             # ? Bootstrap CrossingProb to get average value and error
@@ -1267,7 +1267,7 @@ class reTIS:
                 indeces                       = [int(i) for i in new_i]
                 traj_i                        = Newpaths[indeces]
                 Ensembles_i                   = self.do_ensembles(Energydf=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
-                ws_i                          = self.Weights(Z_values=Ensembles_i[2],Prints=False)
+                ws_i                          = self.get_weights(Z_values=Ensembles_i[2],Prints=False)
                 Output_i = self.CrossingProbability(Ensembles=Ensembles_i[1],Interfaces=interfaces,Weights=ws_i,PerEnsemble=True,Break_decision=True)
                 if Output_i:
                     CrossingProb_i = Output_i[0] 
@@ -1291,7 +1291,7 @@ class reTIS:
                         indeces               = [int(i) for i in new_i]
                         traj_i                = Newpaths[indeces]
                         Ensembles_i           = self.do_ensembles(Energydf=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
-                        ws_i                  = self.Weights(Z_values=Ensembles_i[2],Prints=False)
+                        ws_i                  = self.get_weights(Z_values=Ensembles_i[2],Prints=False)
                         Output_i              = self.CrossingProbability(Ensembles=Ensembles_i[1],Interfaces=interfaces,Weights=ws_i,PerEnsemble=True,Break_decision=True)
                         if Output_i:
                             CrossingProb_i    = Output_i[0] 
