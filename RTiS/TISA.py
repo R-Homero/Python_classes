@@ -34,7 +34,7 @@ class reTIS:
         if isinstance(Path,dict):
             Path = pathlib.Path(Path)
         self.path         = Path
-        self.read_input   = self.ReadInputFile()
+        self.read_input   = self.read_input_file()
         self.Figures_path = self.read_input['Figures']
         self.OutPath      = self.read_input['OutDir']
         self.seed         = self.read_input['Seed']
@@ -134,7 +134,7 @@ class reTIS:
         self.flog.write('============================================\n')
         self.flog.write('Starting creation of histogram\n')
         hist_bins = 100
-        Histograma = self.EnergyBasisHistogram(path=Path,n_bins=hist_bins,State=State)
+        Histograma = self.get_basis_histogram(path=Path,n_bins=hist_bins,State=State)
         EnergyFiles = list(zip(Fnames,len(Fnames)*[Histograma],len(Fnames)*[hist_bins]))
         self.flog.write('.\n')
         self.flog.write('.\n')
@@ -234,7 +234,7 @@ class reTIS:
         
         return Starting_basis, l_avrg_minus, Starting_basis_complete
 
-    def ProbabilitiesID_Plot(self,Path:str,Interfaces:list,Ensembles:ArrayLike,Histograma:tuple,Weights:list) -> ArrayLike:
+    def do_prob_per_ID_plot(self,Path:str,Interfaces:list,Ensembles:ArrayLike,Histograma:tuple,Weights:list) -> ArrayLike:
         '''
         Creates an array with the reweighted probabilities of all accepted paths. The paths are appended into the array in order
         of appearance.
@@ -294,7 +294,7 @@ class reTIS:
 
         return AllpathsProbabilities
     
-    def CrossingProbabilityPlot(self,DictEnsembles:dict,Parameters:list,Direction:bool,Part:bool,Weight:list) -> True:
+    def do_cross_prob_plot(self,DictEnsembles:dict,Parameters:list,Direction:bool,Part:bool,Weight:list) -> True:
         '''
         Plots the crossing probability of the input data
         
@@ -440,7 +440,7 @@ class reTIS:
 
         return 
 
-    def Weights(self,Z_values:list,Prints:bool) -> list:
+    def get_weights(self,Z_values:list,Prints:bool) -> list:
         '''
         Calculates the probability weights with the normalization constants obtained in the creation of ensembles
 
@@ -667,7 +667,7 @@ class reTIS:
 
         return CrossingsPaths
     
-    def BootstrapCollections(self,IData:dict|list|ArrayLike,**kwargs) -> dict:
+    def make_bootstrap(self,IData:dict|list|ArrayLike,**kwargs) -> dict:
         '''
         Produces N bootstrap collections of the input data.
 
@@ -723,7 +723,7 @@ class reTIS:
 
         return Bootstrap_collections
     
-    def HistogramData(self,Energies:ArrayLike,n_bins:int,Part:bool,Direction:bool) -> tuple[float,pd.DataFrame,pd.IntervalIndex]:
+    def do_histogram_info_and_plot(self,Energies:ArrayLike,n_bins:int,Part:bool,Direction:bool) -> tuple[float,pd.DataFrame,pd.IntervalIndex]:
         '''
         Creates a normalized energy histogram with passed list of energies.
 
@@ -854,7 +854,7 @@ class reTIS:
 
         return dict_ensembles, Ensemble_array, Zs, ProbIDPlot_array
 
-    def ReweightedProbability(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
+    def get_reweighted_probability(self,Interfaces:list,Ensembles:dict,Weights:list) -> tuple[ArrayLike,float]:
         '''
         Returns the reweighted probability for all accepted paths of the simulation. 
 
@@ -1138,14 +1138,14 @@ class reTIS:
             sufix = str(Part)+'_Forward' if direction == True else str(Part)+'_Return'
             self.flog, self.datalog = self.log_files(log_name='Tisa.log_' + sufix,data_name='Constants.log_' + sufix,mode='ow')
             if direction == True and Part == 0:
-                self.header_log(file=self.flog,part='AB')
+                self.write_header_log(file=self.flog,part='AB')
                 if self.read_input['Ptype'] == 'Complete':
                     self.datalog.write('\n')
                     self.datalog.write('First set of interfaces\n')
                     self.datalog.write('\n')
                     self.datalog.flush()
             elif direction == True and Part == 1:
-                self.header_log(file=self.flog,part='BC')
+                self.write_header_log(file=self.flog,part='BC')
             self.flog.write('============================================\n')
             self.flog.write('============================================\n')
             self.flog.write('\n')
@@ -1159,16 +1159,16 @@ class reTIS:
                                                                 State=SystemState)
             self.flog.write('============================================\n')
             self.flog.write('Starting creation of weights and extracting paths of basis \n')
-            Ws_i        = self.Weights(Z_values=Paths_complete_info[2],Prints=False)
+            Ws_i        = self.get_weights(Z_values=Paths_complete_info[2],Prints=False)
             starttime   = time.perf_counter()
             Basis_paths = self.DirectoryZeroPaths(Path=path,Histograma=Histograma)
             #* ========================================================
             #? Crossing probability plot
-            self.CrossingProbabilityPlot(DictEnsembles=Paths_complete_info[0],Parameters=interfaces,Direction=direction,Part=Part,
+            self.do_cross_prob_plot(DictEnsembles=Paths_complete_info[0],Parameters=interfaces,Direction=direction,Part=Part,
                                         Weight=Ws_i)
             #* ========================================================
             #? Probability per path plot
-            plot_probabilities = self.ProbabilitiesID_Plot(Path=path,Interfaces=interfaces,Ensembles=Paths_complete_info[3],
+            plot_probabilities = self.do_prob_per_ID_plot(Path=path,Interfaces=interfaces,Ensembles=Paths_complete_info[3],
                                                 Histograma=Histograma,Weights=Ws_i)
             PIDplot[i]         = plot_probabilities 
             #* ========================================================
@@ -1188,7 +1188,7 @@ class reTIS:
             self.flog.flush()
             self.flog.write('Starting reweighted probability calculation\n')
             starttime     = time.perf_counter()
-            Rwprobability =  self.ReweightedProbability(Interfaces=interfaces,Ensembles=Paths_complete_info[1],Weights=Ws_i)
+            Rwprobability =  self.get_reweighted_probability(Interfaces=interfaces,Ensembles=Paths_complete_info[1],Weights=Ws_i)
             duration      = timedelta(seconds=time.perf_counter()-starttime)
             self.flog.write('-- Reweighted probability calculated --\n')
             self.flog.write('   Time : ' + str(duration) + '\n')
@@ -1259,7 +1259,7 @@ class reTIS:
             # ? Bootstrap CrossingProb to get average value and error
             probs_bootstrap =  np.array(Newpaths[:,4]/sum(Newpaths[:,4]))
             vd = np.array([[int(i),j] for i,j in enumerate(probs_bootstrap)])
-            paths_groups =  self.BootstrapCollections(vd)
+            paths_groups =  self.make_bootstrap(vd)
             new_ensembles_groups = [paths_groups[key][:,0] for key in paths_groups.keys()]
             Cross_final_list, Values_p_ensemble = [], []
             missing_groups = 0
@@ -1283,7 +1283,7 @@ class reTIS:
                 self.flog.flush()
                 attempts = 1
                 while len(Cross_final_list) != len(paths_groups.keys()):
-                    fill_groups               =  self.BootstrapCollections(vd,Cycles=2000)
+                    fill_groups               =  self.make_bootstrap(vd,Cycles=2000)
                     fill_groups.pop(list(fill_groups.keys())[0])                                        #? Remove first key since its original data
                     fill_groups               = {key-1: value for key, value in fill_groups.items()}    #? Adjust keys to start at zero
                     new_ensembles_groups      = [fill_groups[key][:,0] for key in fill_groups.keys()]
@@ -1326,7 +1326,7 @@ class reTIS:
             # mean_cross_p_ensemble = [np.mean(Values_p_ensemble[:,i]) for i in range(Columns)]
             # sem_cross_p_ensemble = [np.std(Values_p_ensemble[:,i])/np.sqrt(Rows) for i in range(Columns)]
             # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-            Rwprobability                 = self.ReweightedProbability(Interfaces=interfaces,Ensembles=New_ensembles[1],Weights=Ws_i)
+            Rwprobability                 = self.get_reweighted_probability(Interfaces=interfaces,Ensembles=New_ensembles[1],Weights=Ws_i)
             Cross_times_lambdas           = self.CrossingTimesLambda(Path=path,InterfacesData=System_limits)
             Allpaths                      = self.CombinedNormalization(Ensembles_paths=Rwprobability[0],Starting_basis=Newbasis)
             CrossingProbabilities_plot_list.append(SeparatedValues)
@@ -1341,7 +1341,7 @@ class reTIS:
             starttime = time.perf_counter()
             self.flog.write('====\n')
             Lengths                                 = {'lenmin':Lavrg_neg_avrg,'lenplus':Rwprobability[1]}
-            Bootstrap_RWpaths                       = self.BootstrapCollections(Allpaths)
+            Bootstrap_RWpaths                       = self.make_bootstrap(Allpaths)
             # >_______________________________________________________________________________________________________________________
             # TODO:
             #. Cross_final_list does not correspond to Bootstrap_RWpaths  
@@ -1524,7 +1524,7 @@ class reTIS:
 
         return densities, constants, ks, CrossingProbabilities_plot_list, bootstrap_outputs
 
-    def get_FreeEnergy(self,DensityData:list|dict,**kwargs) -> ArrayLike:
+    def get_free_energy(self,DensityData:list|dict,**kwargs) -> ArrayLike:
         '''
         Calculates the free energy of the transition.
 
@@ -1666,7 +1666,7 @@ class reTIS:
 
         return Rconstant, p_pro_in_A, p_pro_in_B, pDensity, flux
     
-    def ReadInputFile(self) -> dict:
+    def read_input_file(self) -> dict:
         '''
         Parameters
         ----------
@@ -1768,7 +1768,7 @@ class reTIS:
 
         return SystemInput_data
     
-    def header_log(self,file,part:str):
+    def write_header_log(self,file,part:str):
         if part == 'AB':
             file.write('Analysis seed: ' + str(self.seed) + '\n')
             file.write('Uncertainty method: ' + self.read_input['Uncertainty'] + '\n')
@@ -1871,7 +1871,7 @@ class reTIS:
             Probs /= sum(Probs)
             Complete_init_trajectories = [[i,j] for i,j in zip(Trajectories,Probs)]
             # ! change to 300 cycles
-            Ensemble_groups = self.BootstrapCollections(Complete_init_trajectories,Cycles=150)
+            Ensemble_groups = self.make_bootstrap(Complete_init_trajectories,Cycles=150)
             Bootstrap_constants_dict     = {}
             Bootstrap_probabilities_dict = {}
             for i,group_i in enumerate(Ensemble_groups.values()):
@@ -1884,7 +1884,7 @@ class reTIS:
                 # .Rate constant for each group of paths .....................................................
                 for group in Pathgroups.values():
                     Ensemble_array_i, Zs_i, lavrg_plus_i = EnsemblesZvalues(Interfaces=Interfaces,Paths=group,HistogramFrequencies=Histogramdf)
-                    Ws_i = self.Weights(Z_values=Zs_i,Prints=False)
+                    Ws_i = self.get_weights(Z_values=Zs_i,Prints=False)
                     CrossProb_i, *_ = self.CrossingProbability(Ensembles=Ensemble_array_i,Interfaces=Interfaces,Weights=Ws_i,Embedded=True)
                     flux_i = 1/(self.read_input['Retis_Cycle']*self.read_input['Timestep']*(Lavrg_neg + lavrg_plus_i))
         
@@ -2091,7 +2091,7 @@ class reTIS:
         
         return data_array
 
-    def EnergyBasisHistogram(self,path:str,n_bins:int,State:list) -> tuple:
+    def get_basis_histogram(self,path:str,n_bins:int,State:list) -> tuple:
         '''
         Reads all energy.txt files on path and calculates the energies to create a histogram.
 
@@ -2120,7 +2120,7 @@ class reTIS:
         
         See Also
         --------
-        HistogramData function in self.class
+        do_histogram_info_and_plot function in self.class
         '''
         
         beta = 1/(self.k*self.Temp)
@@ -2219,7 +2219,7 @@ class reTIS:
         
         Part = State[0]
         Direction = State[1]
-        Histograma_data = self.HistogramData(Energies=Energies,n_bins=n_bins,Part=Part,Direction=Direction)
+        Histograma_data = self.do_histogram_info_and_plot(Energies=Energies,n_bins=n_bins,Part=Part,Direction=Direction)
 
         return Histograma_data
 
@@ -2476,7 +2476,7 @@ class reTIS:
                 Probs_replica   = values[:,4]/sum(values[:,4])
                 Original_pack  = [[i,j] for i,j in zip(Lengths_replica,Probs_replica)]
                 #? Create bootstrap groups 
-                Lengths_groups = self.BootstrapCollections(Original_pack)
+                Lengths_groups = self.make_bootstrap(Original_pack)
                 acf_dictionary = {k[0]:compute_ACF(k[1][:,0]) for k in Lengths_groups.items()}
                 acf_array = np.array(list(acf_dictionary.values()))
                 ACF_original = acf_dictionary[0]
