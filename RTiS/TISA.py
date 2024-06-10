@@ -136,7 +136,7 @@ class reTIS:
         self.flog.write('============================================\n')
         self.flog.write('Starting creation of histogram\n')
         hist_bins = 100
-        Histograma = self.EnergyBasisHistogram(path=Path,n_bins=hist_bins,State=State)
+        Histograma = self.get_basis_histogram(path=Path,n_bins=hist_bins,State=State)
         EnergyFiles = list(zip(Fnames,len(Fnames)*[Histograma],len(Fnames)*[hist_bins]))
         self.flog.write('.\n')
         self.flog.write('.\n')
@@ -538,9 +538,7 @@ class reTIS:
                     elif En_num[0] == Crossing_ensemble: 
                         pass
             else:
-                print('Error: weight list empty!')
-                print('Stopping calculation.')
-                exit()
+                raise ValueError('Error: weight list empty!\n Stopping calculation.')
             return crossing_p, CrossingProb
 
         if  len(Ensembles) == len(Interfaces):
@@ -723,7 +721,7 @@ class reTIS:
 
         return Bootstrap_collections
     
-    def get_histogramData(self,Energies:ArrayLike,n_bins:int,Part:bool,Direction:bool) -> tuple[float,pd.DataFrame,pd.IntervalIndex]:
+    def do_histogram_info_and_plot(self,Energies:ArrayLike,n_bins:int,Part:bool,Direction:bool) -> tuple[float,pd.DataFrame,pd.IntervalIndex]:
         '''
         Creates a normalized energy histogram with passed list of energies.
 
@@ -765,12 +763,17 @@ class reTIS:
         left_l  = [bins_count[i] for i in range(len(bins_count)-1)]
         right_l = [bins_count[i] for i in range(1,len(bins_count))]
         categories = pd.IntervalIndex.from_arrays(left_l,right_l) 
+        #! ------------------------------
+        categories_array = [np.arange(left_l[i], right_l[i]+width_count[i], width_count[i]) for i in range(len(left_l))]
+        #! ------------------------------
         #* Normalization of histogram 
         normalizacion = np.sum(hist_count*width_count)
         counts = hist_count/normalizacion
         Basis_df = pd.DataFrame()
         Basis_df['Bins'] = categories
         Basis_df['Freq'] = counts
+        counts = Basis_df['Freq'].values
+        counts = np.array(counts, dtype=np.float64)
         #* Plot histogram
         plt.hist(HistogramData_df.iloc[:,0],bins=n_bins)
         plt.xlabel('$E_0-\langle E_0\\rangle$', size=12)
@@ -786,16 +789,16 @@ class reTIS:
         plt.cla()
         plt.close()
         
-        return E0mean, Basis_df, categories
+        return E0mean, counts, categories_array
 
-    def do_ensembles(self,Energydf:list|ArrayLike,Trajectories:ArrayLike|dict,Interfaces:list) -> tuple[dict,dict,list,dict]:
+    def do_ensembles(self,Hist_counts:list|ArrayLike,Trajectories:ArrayLike|dict,Interfaces:list) -> tuple[dict,dict,list,dict]:
         '''
         Assings the initial probability to the paths (or trajectories) of the input argument.
 
         Parameters
         ----------
-        Energydf: list or Array_like
-                Contains the histogram information: average energy, all energy values of the histogram and the categories (or bins). 
+        Hist_counts: Array_like
+                Contains the histogram counts. 
         Trajectories: dict or Array_like
                 Dictionary with the information of the selected paths.
         Interfaces: list
@@ -816,7 +819,6 @@ class reTIS:
             else: 
                 Trajectories = {0:Trajectories}
 
-        df = Energydf
         Merged_dictionary = defaultdict(list)
         for i,j in enumerate(Interfaces):
             for fdat in Trajectories.keys():
@@ -825,7 +827,7 @@ class reTIS:
         
         #* Merge the arrays of an ensemble
         Zs = [] #? Normalization constants
-        Zs.append(df['Freq'].sum())  
+        Zs.append(np.sum(Hist_counts))  
         dict_ensembles   = {}
         Ensemble_array   = {}
         ProbIDPlot_array = {}
@@ -936,40 +938,14 @@ class reTIS:
         # list has the property of len(PathsReweighted) == len(Ensemble_array[0]). Moreover, the order
         # of the paths probabilities are naturally the same as in Ensemble_array[0]
         
-        @jit(nopython=True, fastmath=True)
-        def reweighted_path(a,Ensembles,Interfaces,Weights):
-            PtsRwtd = []
-            LmbdsPs = []
-            for i in a[:,1]:
-                proba = 0
-                hm = []
-                for j in range(len(Ensembles)-1):
-                    #* Find if value is in ensemble
-                    condition = np.where(Ensembles[j][:,1] == i) 
-                    dat_i = Ensembles[j][condition]
-                    test = len(Ensembles[j][Ensembles[j][:,1] == i])
-                    if test >= 1:
-                        #* Take probability and g-selector (bin) to make W*g*P_A
-                        lamb0 = dat_i[0,1]
-                        prob = dat_i[0,4]
-                        if lamb0 >= Interfaces[-1]:
-                            bin = np.int64(9)
-                        else:
-                            bin = np.digitize(np.array([dat_i[0,1]]), Interfaces, right=True)[0]
-                        proba += Weights[bin-1]*prob  
-                        hm.append(Weights[bin-1]*prob) 
-                    if j == 0: LmbdsPs.append(np.float64(dat_i[0,1]))
-                #* Reweighted probability 
-                PtsRwtd.append(np.float64(sum(hm)))
-            return PtsRwtd, LmbdsPs
-
         Ensembles_list= list(Ensembles.values())
         a = Ensembles_list[0]
         Interfaces_array = np.array(Interfaces, dtype=np.float64)
         Weights_array = np.array(Weights, dtype=np.float64)
         #? cycle, o_parameter, length, energy, initial_probability
         l_avrg_plus = np.average(a[:,2])
-        PathsReweighted, LambdasofPaths = reweighted_path(a,Ensembles_list,Interfaces_array,Weights_array)
+        PathsReweighted, LambdasofPaths = self.do_fast_reweighted(a,Ensembles_list,Interfaces_array,Weights_array)
+
         Enses = np.array(list(zip(LambdasofPaths,PathsReweighted)))
         #? Return: [(l_max,Rprob), 'lavrg_plus'] 
 		
@@ -1275,10 +1251,10 @@ class reTIS:
             New_allpaths_probs = New_path_bank[:, [1, -1]]
             #? Plot. To get dictionary of probabilities per path add return value to function call) 
             #* CrossingProbs_with_basis
-            self.Rcte_per_Path(Histogramdf=Histograma[1],Trajectories=New_path_bank,Interfaces=interfaces,State=SystemState,
+            self.Rcte_per_Path(Hist_counts=Histograma[1],Trajectories=New_path_bank,Interfaces=interfaces,State=SystemState,
                                             Lavrg_neg=Lavrg_neg_avrg,Probabilities=New_allpaths_probs,Plot=True)
             #* CrossingProbs_wo_basis
-            # self.Rcte_per_Path(Histogramdf=Histograma[1],Trajectories=Decorrelated_paths[1],Interfaces=interfaces,State=SystemState,
+            # self.Rcte_per_Path(Hist_counts=Histograma[1],Trajectories=Decorrelated_paths[1],Interfaces=interfaces,State=SystemState,
             #                                 Lavrg_neg=Lavrg_neg_avrg,Probabilities=New_allpaths_probs)
             # !!!!!!!!!!!!!!!!!!!!!!!
             # TODO
@@ -1297,21 +1273,23 @@ class reTIS:
             df_histograma = Histograma[1]
             categories    = Histograma[2]
             hist_bins     = 100
-            for index,energy in enumerate(Newpaths[:,3]):
-                ce = categories.contains(energy)  
-                if not any(ce) == True:
-                    location = 0
-                    if    i < categories[0].left: location = np.array(hist_bins*[False]); location[0] = True 
-                    elif  i > categories[-1].right:location = np.array(hist_bins*[False]); location[-1] = True
-                    prob = df_histograma['Freq'][location]*categories.length[location]
-                else: 
-                    prob = df_histograma['Freq'][ce]*categories.length[ce]
+            new_probability = self.do_fast_prob_calculation(Newpaths[:,3],categories,hist_bins,df_histograma)
+            Newpaths[:,4] = new_probability
+            # for index,energy in enumerate(Newpaths[:,3]):
+            #     ce = categories.contains(energy)  
+            #     if not any(ce) == True:
+            #         location = 0
+            #         if    i < categories[0].left: location = np.array(hist_bins*[False]); location[0] = True 
+            #         elif  i > categories[-1].right:location = np.array(hist_bins*[False]); location[-1] = True
+            #         prob = df_histograma['Freq'][location]*categories.length[location]
+            #     else: 
+            #         prob = df_histograma['Freq'][ce]*categories.length[ce]
                 
-                if isinstance(prob,np.floating):
-                    Newpaths[index,4] = prob
-                else:
-                    Newpaths[index,4] = prob.values[0] 
-            New_ensembles                 = self.do_ensembles(Energydf=Histograma[1],Trajectories=Newpaths,Interfaces=interfaces)
+            #     if isinstance(prob,np.floating):
+            #         Newpaths[index,4] = prob
+            #     else:
+            #         Newpaths[index,4] = prob.values[0] 
+            New_ensembles                 = self.do_ensembles(Hist_counts=Histograma[1],Trajectories=Newpaths,Interfaces=interfaces)
             Ws_i                          = self.Weights(Z_values=New_ensembles[2],Prints=True)
             CrossingProb, SeparatedValues = self.CrossingProbability(Ensembles=New_ensembles[1],Interfaces=interfaces,Weights=Ws_i,PerEnsemble=True)
             # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -1325,7 +1303,7 @@ class reTIS:
             for new_i in new_ensembles_groups:
                 indeces                       = [int(i) for i in new_i]
                 traj_i                        = Newpaths[indeces]
-                Ensembles_i                   = self.do_ensembles(Energydf=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
+                Ensembles_i                   = self.do_ensembles(Hist_counts=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
                 ws_i                          = self.Weights(Z_values=Ensembles_i[2],Prints=False)
                 Output_i = self.CrossingProbability(Ensembles=Ensembles_i[1],Interfaces=interfaces,Weights=ws_i,PerEnsemble=True,Break_decision=True)
                 if Output_i:
@@ -1349,7 +1327,7 @@ class reTIS:
                     for new_i in new_ensembles_groups:
                         indeces               = [int(i) for i in new_i]
                         traj_i                = Newpaths[indeces]
-                        Ensembles_i           = self.do_ensembles(Energydf=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
+                        Ensembles_i           = self.do_ensembles(Hist_counts=Histograma[1],Trajectories=traj_i,Interfaces=interfaces)
                         ws_i                  = self.Weights(Z_values=Ensembles_i[2],Prints=False)
                         Output_i              = self.CrossingProbability(Ensembles=Ensembles_i[1],Interfaces=interfaces,Weights=ws_i,PerEnsemble=True,Break_decision=True)
                         if Output_i:
@@ -1854,13 +1832,13 @@ class reTIS:
 
         return file
 
-    def Rcte_per_Path(self,Histogramdf:list|ArrayLike,Trajectories:ArrayLike,Interfaces:list,State:list,Lavrg_neg:float,Probabilities:ArrayLike,**kwargs) -> list:
+    def Rcte_per_Path(self,Hist_counts:list|ArrayLike,Trajectories:ArrayLike,Interfaces:list,State:list,Lavrg_neg:float,Probabilities:ArrayLike,**kwargs) -> list:
         '''
         Assings the initial probability to the paths (or trajectories) of the input argument.
 
         Parameters
         ----------
-        Histogramdf: list or Array_like
+        Hist_counts: list or Array_like
                 Contains the histogram information: average energy, all energy values, and categories (or bins). 
         Trajectories: ArrayLike
                 Array with the information of all accepted paths.
@@ -1888,7 +1866,6 @@ class reTIS:
         '''
         
         def EnsemblesZvalues(Interfaces,Paths,HistogramFrequencies):
-            Hdf = HistogramFrequencies
             Merged_dictionary = defaultdict(list)
             for i,j in enumerate(Interfaces):
                 valid_paths = Paths[Paths[:,1]>j]
@@ -1897,7 +1874,7 @@ class reTIS:
 
             #* Merge the arrays of an ensemble
             Zs = [] #? To store the normalization constant(s)
-            Zs.append(Hdf['Freq'].sum())  
+            Zs.append(np.sum(HistogramFrequencies))  
             Ensemble_array   = {}
             for i in Merged_dictionary:
                 #? columns=['Cycle', 'L_max','Length','Energy','Probability']
@@ -1942,7 +1919,7 @@ class reTIS:
                     Pathgroups[r] = group[:r]
                 # .Rate constant for each group of paths .....................................................
                 for group in Pathgroups.values():
-                    Ensemble_array_i, Zs_i, lavrg_plus_i = EnsemblesZvalues(Interfaces=Interfaces,Paths=group,HistogramFrequencies=Histogramdf)
+                    Ensemble_array_i, Zs_i, lavrg_plus_i = EnsemblesZvalues(Interfaces=Interfaces,Paths=group,HistogramFrequencies=Hist_counts)
                     Ws_i = self.Weights(Z_values=Zs_i,Prints=False)
                     CrossProb_i, *_ = self.CrossingProbability(Ensembles=Ensemble_array_i,Interfaces=Interfaces,Weights=Ws_i,Embedded=True)
                     flux_i = 1/(self.read_input['Retis_Cycle']*self.read_input['Timestep']*(Lavrg_neg + lavrg_plus_i))
@@ -2029,7 +2006,7 @@ class reTIS:
         hist_bins = Data[2]
 
         E0_mean = Histdata[0]
-        df      = Histdata[1]
+        df      = Histdata[1] #['Freq'].values
         cats    = Histdata[2]  #? Histogram bins (categories)
         
         temp = self.Temp
@@ -2130,15 +2107,18 @@ class reTIS:
 
         if Prints==True: self.flog.write('-> Lengths done\n')
         # ++++++++++++++++++++++++++ Initial probability +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
-        for i in EV:
-            ce = cats.contains(i)  
-            if not any(ce) == True:
-                if    i < cats[0].left: location = np.array(hist_bins*[False]); location[0] = True 
-                elif  i > cats[-1].right:location = np.array(hist_bins*[False]); location[-1] = True
-                prob = df['Freq'][location]*cats.length[location]
-            else: 
-                prob = df['Freq'][ce]*cats.length[ce]
-            Probability.append(prob.values[0])
+        # for i in EV:
+        #     ce = cats.contains(i)  
+        #     if not any(ce) == True:
+        #         if    i < cats[0].left: location = np.array(hist_bins*[False]); location[0] = True 
+        #         elif  i > cats[-1].right:location = np.array(hist_bins*[False]); location[-1] = True
+        #         prob = df['Freq'][location]*cats.length[location]
+        #     else: 
+        #         prob = df['Freq'][ce]*cats.length[ce]
+        #     Probability.append(prob.values[0])
+        # df = df.astype(np.float64)
+        EV = np.array(EV, dtype=np.float64)
+        Probability = self.do_fast_prob_calculation(EV,cats,hist_bins,df)
         if Prints==True: self.flog.write('-> Probabilities done\n')
 
         #* Create array of the selected data 
@@ -2150,7 +2130,7 @@ class reTIS:
         
         return data_array
 
-    def EnergyBasisHistogram(self,path:str,n_bins:int,State:list) -> tuple:
+    def get_basis_histogram(self,path:str,n_bins:int,State:list) -> tuple:
         '''
         Reads all energy.txt files on path and calculates the energies to create a histogram.
 
@@ -2278,7 +2258,7 @@ class reTIS:
         
         Part = State[0]
         Direction = State[1]
-        Histograma_data = self.get_histogramData(Energies=Energies,n_bins=n_bins,Part=Part,Direction=Direction)
+        Histograma_data = self.do_histogram_info_and_plot(Energies=Energies,n_bins=n_bins,Part=Part,Direction=Direction)
 
         return Histograma_data
 
@@ -2403,16 +2383,9 @@ class reTIS:
                     pass
         # ! End of modification
 
-        for i in EV:
-            ce = cats.contains(i)  
-            if not any(ce) == True:
-                if    i < cats[0].left: location = np.array(hist_bins*[False]); location[0] = True 
-                elif  i > cats[-1].right:location = np.array(hist_bins*[False]); location[-1] = True
-                prob = df['Freq'][location]*cats.length[location]
-            else: 
-                prob = df['Freq'][ce]*cats.length[ce]
-            Probability.append(prob.values[0])
-            
+        EV = np.array(EV, dtype=np.float64)
+        Probability = self.do_fast_prob_calculation(EV,cats,hist_bins,df)
+
         #* Create array of the selected data 
         #? cycle, o_parameter, length, energy, initial_probability
         data = list(zip(Cycle,Lambdas,Lengths,EV,Probability))
@@ -3190,3 +3163,81 @@ class reTIS:
             parameters.append([paths,Directions,Part,interfaz])
         
         return parameters
+    
+    @staticmethod
+    def do_fast_prob_calculation(EV: ArrayLike, h_categories: ArrayLike, hist_bins: int, counts: ArrayLike) -> ArrayLike:
+        @jit(nopython=True, fastmath=True, parallel=True)
+        def fast_prob_calculation(EV: ArrayLike, h_categories: ArrayLike, hist_bins: int, counts: ArrayLike):
+            Probability = np.empty(len(EV), dtype=np.float64)
+            lengths = np.array([cat[1] - cat[0] for cat in h_categories])
+
+            for idx,i in enumerate(EV):
+                ce = np.empty(len(h_categories))
+                for i_n,cat_i in enumerate(h_categories):
+                    if cat_i[0] < i <= cat_i[1]:
+                        ce[i_n] = True
+                    else:
+                        ce[i_n] = False
+                ce = ce.astype(np.bool_)
+                if not np.any(ce):
+                    if i < h_categories[0][0]:
+                        location = np.array(hist_bins*[False])
+                        location[0] = True 
+                    elif i > h_categories[-1][1]:
+                        location = np.array(hist_bins*[False])
+                        location[-1] = True
+                    prob = counts[location]*lengths[location]
+                else: 
+                    prob = counts[ce] * lengths[ce]
+                Probability[idx] = prob[0]
+            return Probability
+        
+        probability_calculation = fast_prob_calculation(EV, h_categories, hist_bins, counts)
+        return probability_calculation
+    
+    @staticmethod
+    def do_fast_reweighted(Paths,Ensembles,Interfaces,Weights):
+        '''
+        Reweighted probability calculation using numba jit for fast calculation.
+        
+        Parameters
+        ----------
+            Paths: np.array, array with the paths to be reweighted.
+            Ensembles: np.array, array with the ensembles.
+            Interfaces: np.array, array with the interfaces.
+            Weights: np.array, array with the weights.
+        
+        Returns
+        -------
+            PtsRwtd: np.array, array with the reweighted probabilities.
+            LmbdsPs: np.array, array with the lambda values.
+        '''
+        @jit(nopython=True, fastmath=True, parallel=True)
+        def reweighted_path(paths,Ensembles,Interfaces,Weights):
+            PtsRwtd = []
+            LmbdsPs = []
+            for i in paths[:,1]:
+                proba = 0
+                hm = []
+                for j in range(len(Ensembles)-1):
+                    #* Find if value is in ensemble
+                    condition = np.where(Ensembles[j][:,1] == i) 
+                    dat_i = Ensembles[j][condition]
+                    test = len(Ensembles[j][Ensembles[j][:,1] == i])
+                    if test >= 1:
+                        #* Take probability and g-selector (bin) to make W*g*P_A
+                        lamb0 = dat_i[0,1]
+                        prob = dat_i[0,4]
+                        if lamb0 >= Interfaces[-1]:
+                            bin = np.int64(9)
+                        else:
+                            bin = np.digitize(np.array([dat_i[0,1]]), Interfaces, right=True)[0]
+                        proba += Weights[bin-1]*prob  
+                        hm.append(Weights[bin-1]*prob) 
+                    if j == 0: LmbdsPs.append(np.float64(dat_i[0,1]))
+                #* Reweighted probability 
+                PtsRwtd.append(np.float64(sum(hm)))
+            return PtsRwtd, LmbdsPs
+        PtsRwtd, LmbdsPs = reweighted_path(Paths,Ensembles,Interfaces,Weights)
+
+        return PtsRwtd, LmbdsPs
