@@ -3241,3 +3241,49 @@ class reTIS:
         PtsRwtd, LmbdsPs = reweighted_path(Paths,Ensembles,Interfaces,Weights)
 
         return PtsRwtd, LmbdsPs
+    
+    @staticmethod
+    def fast_ACF(DataList):
+        '''
+        Computes the autocorrelation function of a given list of data.
+        
+        Parameters
+        ----------
+        DataList: list
+                List of data to compute the ACF.
+        
+        Returns
+        -------
+        acf: ArrayLike
+                Array with the autocorrelation function of the data.
+        '''
+        @jit(nopython=True, fastmath=True)
+        def compute_ACF(paths:ArrayLike):
+            # ACF         = List()
+            Move_number = len(paths)
+            lag_range   = range(1,Move_number)
+            Nvar        = Move_number*np.var(paths)
+            mean_i      = np.mean(paths)
+            ACF         = np.empty(len(lag_range))
+            for inx,step in enumerate(lag_range):
+                replica_i     = paths[:-step] - mean_i
+                replica_istep = paths[step:] - mean_i
+                acf           = np.dot(replica_i,replica_istep) / Nvar
+                ACF[inx]      = acf
+            return ACF
+        
+        
+        @jit(nopython=True, fastmath=True)
+        def complete_acf(data_array):
+            # acf_array = np.empty(data_array.shape[0])
+            acf_array = []
+            for i in range(len(data_array)):
+                acf_array.append(compute_ACF(data_array[i][:,0]))
+            return acf_array
+
+        data_array = np.array(DataList)
+        # acf_list = [compute_ACF(data_array[i][:,0]) for i in range(len(data_array))]
+        acf_list = complete_acf(data_array)
+        #? To run, do: 
+        # acf_test = self.fast_ACF(list(Lengths_groups.values())) 
+        return acf_list 
