@@ -1737,7 +1737,7 @@ class reTIS:
             SystemInput_data['Figures'] = path / 'Figures'
         elif SystemInput_data['Figures'] != '.':
             path_fig                    = pathlib.Path(SystemInput_data['Figures'])
-            SystemInput_data['Figures'] = path_fig 
+            SystemInput_data['Figures'] = path_fig / 'Figures'
 
         if not pathlib.Path(SystemInput_data['Figures']).exists():
             subprocess.run(["mkdir",SystemInput_data['Figures']])
@@ -2007,7 +2007,8 @@ class reTIS:
                     Allacceptedsrows.append(int(row[0]))
                 else:
                     pass
-        
+            print(len(Allacceptedsrows),Allacceptedsrows)
+            exit()
             for path in Allacceptedsrows:
                 vals = lines_efiles[path].split()
                 cycleNum = int(vals[2].replace(',', ''))
