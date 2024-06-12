@@ -2007,8 +2007,6 @@ class reTIS:
                     Allacceptedsrows.append(int(row[0]))
                 else:
                     pass
-            print(len(Allacceptedsrows),Allacceptedsrows)
-            exit()
             for path in Allacceptedsrows:
                 vals = lines_efiles[path].split()
                 cycleNum = int(vals[2].replace(',', ''))
