@@ -2401,19 +2401,6 @@ class reTIS:
             Array with paths selected every lag-value to reduce correlation.
 
         '''
-        def compute_ACF(DataList):
-            ACF         = []
-            Move_number = len(DataList)
-            lag_range   = range(1,Move_number)
-            Nvar        = Move_number*np.var(DataList)
-            mean_i      = np.mean(DataList)
-            for step in lag_range:
-                replica_i     = DataList[:-step] - mean_i
-                replica_istep = DataList[step:] - mean_i
-                acf           = np.dot(replica_i,replica_istep) / Nvar
-                ACF.append(acf)
-            
-            return ACF
 
         # ############################################################################
         Confidence_interval = kwargs.get('Confidence',0.95)
@@ -2476,7 +2463,7 @@ class reTIS:
                 Original_pack  = [[i,j] for i,j in zip(Lengths_replica,Probs_replica)]
                 #? Create bootstrap groups 
                 Lengths_groups = self.make_bootstrap(Original_pack)
-                acf_dictionary = {k[0]:compute_ACF(k[1][:,0]) for k in Lengths_groups.items()}
+                acf_dictionary = {k[0]:self.compute_ACF(k[1][:,0]) for k in Lengths_groups.items()}
                 acf_array = np.array(list(acf_dictionary.values()))
                 ACF_original = acf_dictionary[0]
 
@@ -3130,3 +3117,17 @@ class reTIS:
             parameters.append([paths,Directions,Part,interfaz])
         
         return parameters
+    
+    def compute_ACF(DataList):
+        ACF         = []
+        Move_number = len(DataList)
+        lag_range   = range(1,Move_number)
+        Nvar        = Move_number*np.var(DataList)
+        mean_i      = np.mean(DataList)
+        for step in lag_range:
+            replica_i     = DataList[:-step] - mean_i
+            replica_istep = DataList[step:] - mean_i
+            acf           = np.dot(replica_i,replica_istep) / Nvar
+            ACF.append(acf)
+    
+        return ACF
