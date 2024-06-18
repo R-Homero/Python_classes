@@ -210,12 +210,28 @@ class dDetection:
         
         return local_point, local_density
 
-    def local_density_solute(self,atom_types):
+    def local_density_solute(self,atom_types,**kwargs):
+        '''
+        Calculates the local density of all  atoms and of solute atoms (separately) per bin. If the atomd ID's list is not provided, 
+        the function assumes atoms positions are already sorted in the same order as the atom ID's. \n
+
+        Parameters
+        ----------
+        atom_types : list of atom types. 
+        ids : list of atom ids. 
+
+        Returns
+        -------
+        local_density_tot : list of total local density per bin. 
+        local_density_sol : list of solute local density per bin. 
+        bulk_density : average density of the system. 
+
+        '''
         #. Atomic positions _________________________________________________________________________ 
         xs = np.array(self.pos_atoms[:,0])
         ys = np.array(self.pos_atoms[:,1])
         zs = np.array(self.pos_atoms[:,2])
-        ids = np.arange(1,len(xs)+1)
+        ids = kwargs.get('ids',self.ids_atoms)
         #. Simulation box parameters _______________________________________________________________ 
         xlo = np.min([self.xlo,np.min(xs)])
         xhi = np.max([self.xhi,np.max(xs)])
