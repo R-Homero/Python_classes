@@ -211,13 +211,11 @@ class dDetection:
         return local_point, local_density
 
     def local_density_solute(self,atom_types):
-        print(self.pos_atoms)
         #. Atomic positions _________________________________________________________________________ 
         xs = np.array(self.pos_atoms[:,0])
         ys = np.array(self.pos_atoms[:,1])
         zs = np.array(self.pos_atoms[:,2])
         ids = np.arange(1,len(xs)+1)
-        #. Atomic types and IDs ____________________________________________________________________ 
         #. Simulation box parameters _______________________________________________________________ 
         xlo = np.min([self.xlo,np.min(xs)])
         xhi = np.max([self.xhi,np.max(xs)])
@@ -247,7 +245,7 @@ class dDetection:
         
         bins = np.array(bins)      
         bins_coordinates = np.array(bins_coordinates) 
-        ids_bins = np.arange(len(bins))   
+        # ids_bins = np.arange(len(bins))   
         
         xv = np.linspace(xlo,xhi,self.ngridx)
         yv = np.linspace(ylo,yhi,self.ngridy)
@@ -399,12 +397,9 @@ class dDetection:
             # .----------------------------------------------------
             # .Solute atoms
             #? Find the atom type of the selected atoms 
-            types_atom_total = np.array([atom_types[np.where(ids==i)][0] for i in ids_atom_total])
-            print(types_atom_total)
+            types_atom_total = np.array([atom_types[np.where(self.ids_atoms==i)][0] for i in ids_atom_total])
             #? Get only the solute 
             id_solute_total = np.array(ids_atom_total[np.where(types_atom_total==2)])
-            print(id_solute_total)
-            exit()
             Sx_in_bin       = xs[id_solute_total-1]
             Sy_in_bin       = ys[id_solute_total-1]
             Sz_in_bin       = zs[id_solute_total-1]
@@ -418,14 +413,14 @@ class dDetection:
                 # .===================================
                 # .All atoms
                 distances_to_point_tot = self.periodic_distance(point,X)[0]
-                phi_arr_tot            = self.phi(self.R,distances_to_point_tot)
+                phi_arr_tot            = self.phi(distances_to_point_tot)
                 rho_loc                = np.sum(phi_arr_tot)
                 local_density_tot.append(rho_loc)
                 local_point.append(point)            
                 # .===================================
                 # .Solute atoms
                 distances_to_point_sol = self.periodic_distance(point,XS)[0]
-                phi_arr_sol = self.phi(self.R,distances_to_point_sol)
+                phi_arr_sol = self.phi(distances_to_point_sol)
                 rho_sol = np.sum(phi_arr_sol)
                 local_density_sol.append(rho_sol/rho_loc)
         
