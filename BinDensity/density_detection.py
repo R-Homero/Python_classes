@@ -1,4 +1,5 @@
 from scipy.spatial.distance import cdist
+from matplotlib             import pyplot as plt
 from lammps 				import lammps
 from mpi4py 				import MPI
 import numpy 				as 	   np
@@ -209,6 +210,233 @@ class dDetection:
         
         return local_point, local_density
 
+    def local_density_solute(self,atom_types):
+        print(self.pos_atoms)
+        #. Atomic positions _________________________________________________________________________ 
+        xs = np.array(self.pos_atoms[:,0])
+        ys = np.array(self.pos_atoms[:,1])
+        zs = np.array(self.pos_atoms[:,2])
+        ids = np.arange(1,len(xs)+1)
+        #. Atomic types and IDs ____________________________________________________________________ 
+        #. Simulation box parameters _______________________________________________________________ 
+        xlo = np.min([self.xlo,np.min(xs)])
+        xhi = np.max([self.xhi,np.max(xs)])
+        
+        ylo = np.min([self.ylo,np.min(ys)])
+        yhi = np.max([self.yhi,np.max(ys)])
+        
+        zlo = np.min([self.zlo,np.min(zs)])
+        zhi = np.max([self.zhi,np.max(zs)])
+        #. Bin number/size definition ______________________________________________________________
+        nbinx = int((xhi - xlo)/self.cutoff)
+        nbiny = int((yhi - ylo)/self.cutoff)
+        nbinz = int((zhi - zlo)/self.cutoff)
+        
+        xdelta = np.linspace(xlo,xhi,nbinx+1)
+        ydelta = np.linspace(ylo,yhi,nbiny+1)
+        zdelta = np.linspace(zlo,zhi,nbinz+1)
+        
+        bins = []
+        bins_coordinates = []
+        for k in range(1,len(zdelta)):
+            for j in range(1,len(ydelta)):
+                for i in range(1,len(xdelta)):
+                    bn = np.array([[xdelta[i-1],xdelta[i]],[ydelta[j-1],ydelta[j]],[zdelta[k-1],zdelta[k]]])
+                    bins.append(bn)
+                    bins_coordinates.append([i-1,j-1,k-1])
+        
+        bins = np.array(bins)      
+        bins_coordinates = np.array(bins_coordinates) 
+        ids_bins = np.arange(len(bins))   
+        
+        xv = np.linspace(xlo,xhi,self.ngridx)
+        yv = np.linspace(ylo,yhi,self.ngridy)
+        zv = np.linspace(zlo,zhi,self.ngridz)
+        
+        xyz_points = []
+        for z in zv:
+            for y in yv:
+                for x in xv:
+                    xyz_points.append([x,y,z])           
+        xyz_points = np.array(xyz_points)
+        ids_grid = np.arange(len(xyz_points))    
+        
+        ids_grid_per_bin, ids_atom_per_bin = [], []
+        # types_per_bin, ids_per_bin         = [], []
+        for nbin in bins:
+            #. Bin limits _________________________________________________________________________________________________________ 
+            bxlo = nbin[0][0]
+            bxhi = nbin[0][1]
+            
+            bylo = nbin[1][0]
+            byhi = nbin[1][1]
+            
+            bzlo = nbin[2][0]
+            bzhi = nbin[2][1]
+            #. Binning particles _________________________________________________________________________________________________
+            mask = np.ma.masked_where((xs >= bxlo) & (xs <= bxhi),xs)
+            mask_x = np.ma.getmaskarray(mask)
+            
+            mask = np.ma.masked_where((ys >= bylo) & (ys <= byhi),ys)
+            mask_y = np.ma.getmaskarray(mask)
+            
+            mask = np.ma.masked_where((zs >= bzlo) & (zs <= bzhi),zs)
+            mask_z = np.ma.getmaskarray(mask)
+            
+            idx = np.where(mask_x & mask_y & mask_z == True)[0]
+            ids_atom = ids[idx]       
+            ids_atom_per_bin.append(ids_atom)
+            #. Modification to add type of atoms _________________________________________________________________________________
+            # mask_t = np.ma.masked_where(np.ma.getmask(mask),atom_types)
+            # mask_type = np.ma.getmaskarray(mask_t)
+            # mask_i = np.ma.masked_where(np.ma.getmask(mask),atom_IDxs)
+            # mask_ids = np.ma.getmaskarray(mask_i)
+            # .List of atomic types _______________________________________________________________________________________________
+            # types_atom = atom_types[idx]
+            # types_per_bin.append(types_atom)
+            # id_atom = atom_IDxs[idx]
+            # ids_per_bin.append(id_atom)
+            #. Binnig grid points _________________________________________________________________________________________________
+            xu = xyz_points[:,0]
+            yu = xyz_points[:,1]
+            zu = xyz_points[:,2]
+            
+            mask = np.ma.masked_where((xu >= bxlo) & (xu < bxhi),xu)
+            mask_xu = np.ma.getmaskarray(mask)
+            
+            mask = np.ma.masked_where((yu >= bylo) & (yu < byhi),yu)
+            mask_yu = np.ma.getmaskarray(mask)
+            
+            mask = np.ma.masked_where((zu >= bzlo) & (zu < bzhi),zu)
+            mask_zu = np.ma.getmaskarray(mask)
+            
+            idx = np.where(mask_xu & mask_yu & mask_zu == True)[0]
+            ids_grid_point = ids_grid[idx]
+            ids_grid_per_bin.append(ids_grid_point)
+        
+        ids_atom_per_bin = np.array(ids_atom_per_bin,dtype=object)
+        ids_grid_per_bin = np.array(ids_grid_per_bin,dtype=object)
+        # types_per_bin    = np.array(types_per_bin,dtype=object)
+            
+        local_density_tot, local_density_sol, bulk_density = [], [], []
+        local_point = []
+        for i,nbin in enumerate(bins):
+            xyz_bin = bins_coordinates[i]
+            xi = xyz_bin[0]
+            yi = xyz_bin[1]
+            zi = xyz_bin[2]
+            nx = len(xdelta)-1
+            ny = len(ydelta)-1
+            nz = len(zdelta)-1
+            
+            xyz_bin_neigh_1 = [dDetection.pb(xi-1,nx),dDetection.pb(yi+1,ny),zi]
+            xyz_bin_neigh_2 = [dDetection.pb(xi-1,nx),yi,zi]
+            xyz_bin_neigh_3 = [dDetection.pb(xi-1,nx),dDetection.pb(yi-1,ny),zi]
+            xyz_bin_neigh_4 = [xi,dDetection.pb(yi+1,ny),zi]
+            xyz_bin_neigh_5 = [xi,dDetection.pb(yi-1,ny),zi]
+            xyz_bin_neigh_6 = [dDetection.pb(xi+1,nx),dDetection.pb(yi+1,ny),zi]
+            xyz_bin_neigh_7 = [dDetection.pb(xi+1,nx),yi,zi]
+            xyz_bin_neigh_8 = [dDetection.pb(xi+1,nx),dDetection.pb(yi-1,ny),zi]        
+            
+            xyz_bin_neigh_9 = [dDetection.pb(xi-1,nx),dDetection.pb(yi+1,ny),dDetection.pb(zi-1,nz)]
+            xyz_bin_neigh_10 = [dDetection.pb(xi-1,nx),yi,dDetection.pb(zi-1,nz)]
+            xyz_bin_neigh_11 = [dDetection.pb(xi-1,nx),dDetection.pb(yi-1,ny),dDetection.pb(zi-1,nz)]
+            xyz_bin_neigh_12 = [xi,dDetection.pb(yi+1,ny),dDetection.pb(zi-1,nz)]
+            xyz_bin_neigh_13 = [xi,yi,dDetection.pb(zi-1,nz)]
+            xyz_bin_neigh_14 = [xi,dDetection.pb(yi-1,ny),dDetection.pb(zi-1,nz)]
+            xyz_bin_neigh_15 = [dDetection.pb(xi+1,nx),dDetection.pb(yi+1,ny),dDetection.pb(zi-1,nz)]
+            xyz_bin_neigh_16 = [dDetection.pb(xi+1,nx),yi,dDetection.pb(zi-1,nz)]
+            xyz_bin_neigh_17 = [dDetection.pb(xi+1,nx),dDetection.pb(yi-1,ny),dDetection.pb(zi-1,nz)]
+            
+            xyz_bin_neigh_18 = [dDetection.pb(xi-1,nx),dDetection.pb(yi+1,ny),dDetection.pb(zi+1,nz)]
+            xyz_bin_neigh_19 = [dDetection.pb(xi-1,nx),yi,dDetection.pb(zi+1,nz)]
+            xyz_bin_neigh_20 = [dDetection.pb(xi-1,nx),dDetection.pb(yi-1,ny),dDetection.pb(zi+1,nz)]
+            xyz_bin_neigh_21 = [xi,dDetection.pb(yi+1,ny),dDetection.pb(zi+1,nz)]
+            xyz_bin_neigh_22 = [xi,yi,dDetection.pb(zi+1,nz)]
+            xyz_bin_neigh_23 = [xi,dDetection.pb(yi-1,ny),dDetection.pb(zi+1,nz)]
+            xyz_bin_neigh_24 = [dDetection.pb(xi+1,nx),dDetection.pb(yi+1,ny),dDetection.pb(zi+1,nz)]
+            xyz_bin_neigh_25 = [dDetection.pb(xi+1,nx),yi,dDetection.pb(zi+1,nz)]
+            xyz_bin_neigh_26 = [dDetection.pb(xi+1,nx),dDetection.pb(yi-1,ny),dDetection.pb(zi+1,nz)]
+        
+            #. Allocating particles and grid points in bin and neighbors bins _______________________________________________________
+            ids_atom_in_bin = np.unique(ids_atom_per_bin[i])
+            ids_grid_in_bin = np.unique(ids_grid_per_bin[i])
+            
+            ids_atom_total = []       
+            #? Current bin .......................................................................................................... 
+            for ids in ids_atom_in_bin:
+                ids_atom_total.append(ids)
+            #? Neighbor bins ........................................................................................................ 
+            i = 1
+            while i <= 26:
+                ixs_bool     = dDetection.mask_bins(eval('xyz_bin_neigh_'+str(i)),bins_coordinates)
+                ids_in_bin_n = ids_atom_per_bin[ixs_bool][0]
+                for ids in ids_in_bin_n:
+                    ids_atom_total.append(ids)
+                i += 1
+            ids_atom_total = np.unique(ids_atom_total)
+            #? Atoms in bin ........................................................................................................
+            #* ids in lammps start at 1
+            xs_in_bin = xs[ids_atom_total-1]
+            ys_in_bin = ys[ids_atom_total-1]
+            zs_in_bin = zs[ids_atom_total-1]
+            X = np.stack((xs_in_bin,ys_in_bin,zs_in_bin),axis = -1)
+            #? Grid points in bin ................................................................................................... 
+            grid_points_in_bin = []
+            for j in ids_grid_in_bin:            
+                grid_points_in_bin.append(xyz_points[j])        
+            grid_points_in_bin = np.array(grid_points_in_bin)
+
+            # .----------------------------------------------------
+            # .All atoms
+            ids_atom_total = np.unique(ids_atom_total)
+            #? ids in lammps start at 1
+            xs_in_bin = xs[ids_atom_total-1]  
+            ys_in_bin = ys[ids_atom_total-1]
+            zs_in_bin = zs[ids_atom_total-1]
+            #? Merge the positions
+            X = np.stack((xs_in_bin,ys_in_bin,zs_in_bin),axis = -1)
+            # .----------------------------------------------------
+            # .Solute atoms
+            #? Find the atom type of the selected atoms 
+            types_atom_total = np.array([atom_types[np.where(ids==i)][0] for i in ids_atom_total])
+            print(types_atom_total)
+            #? Get only the solute 
+            id_solute_total = np.array(ids_atom_total[np.where(types_atom_total==2)])
+            print(id_solute_total)
+            exit()
+            Sx_in_bin       = xs[id_solute_total-1]
+            Sy_in_bin       = ys[id_solute_total-1]
+            Sz_in_bin       = zs[id_solute_total-1]
+            #? Merge the positions 
+            XS = np.stack((Sx_in_bin,Sy_in_bin,Sz_in_bin),axis = -1)
+            
+            for i,point in enumerate(grid_points_in_bin):
+                # .===================================
+                # .Create figure of gridpoints 
+                # DensityFigure(gridpoint=point,number=i) 
+                # .===================================
+                # .All atoms
+                distances_to_point_tot = self.periodic_distance(point,X)[0]
+                phi_arr_tot            = self.phi(self.R,distances_to_point_tot)
+                rho_loc                = np.sum(phi_arr_tot)
+                local_density_tot.append(rho_loc)
+                local_point.append(point)            
+                # .===================================
+                # .Solute atoms
+                distances_to_point_sol = self.periodic_distance(point,XS)[0]
+                phi_arr_sol = self.phi(self.R,distances_to_point_sol)
+                rho_sol = np.sum(phi_arr_sol)
+                local_density_sol.append(rho_sol/rho_loc)
+        
+        local_density  = np.array(local_density_tot)
+        bulk_density   = np.mean(local_density)
+        local_density /= bulk_density
+        solute_density = np.array(local_density_sol)
+        local_point    = np.array(local_point)
+
+        return local_density, solute_density, bulk_density
+
     def density_detect(lmpptr):
         #. Gather information from parallel processors ______________________________________________ 
         comm = MPI.COMM_WORLD
@@ -336,3 +564,15 @@ class dDetection:
             phi[distance>R_cutoff] = 0
 
         return phi
+    
+    def  DensityFigure(gridpoint,number,atompositions,**kwargs):
+        Path = kwargs.get('out_path','./')
+
+        fig = plt.figure(figsize=(8,6))       
+        ax = fig.add_subplot(111,projection='3d')
+        ax.scatter(gridpoint[0],gridpoint[1],gridpoint[2],color='red')  
+        ax.scatter(atompositions[:,0],atompositions[:,1],atompositions[:,2] ,color='blue') 
+        fig.savefig(Path/('TEST_lambda_' + str(number) + '_.png'))
+        plt.close(fig)
+
+        return
