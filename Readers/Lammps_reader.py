@@ -86,12 +86,12 @@ class Dump_reader:
 		return {'xlo':xlo,'xhi':xhi,'ylo':ylo,'yhi':yhi,'zlo':zlo,'zhi':zhi,'xy':xy,'xz':xz,'yz':yz,'lx':lx,'ly':ly,'lz':lz}
 	
 	def get_Frame(self,Frame):
-		File = self.read_dump()
-		natoms = self.get_atom_num()
+		File = self.dump
+		natoms = self.atom_num
 		Frame_pd = pd.DataFrame({'id':[],'x':[],'y':[],'z':[]})
 		box_frame = {}
 		for nl, line in enumerate(File):
-			if line.startswith(str(Frame)) and File[nl-1].startswith("ITEM"):
+			if line.split()[0] == str(Frame) and File[nl-1].startswith("ITEM"):
 				xlo_bound_i = float(File[nl+4].split()[0])
 				xhi_bound_i = float(File[nl+4].split()[1])
 				#. ------------------------------------------------------ 
