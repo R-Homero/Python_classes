@@ -3118,7 +3118,7 @@ class reTIS:
         
         return parameters
     
-    def compute_ACF(DataList):
+    def compute_ACF(self,DataList):
         ACF         = []
         Move_number = len(DataList)
         lag_range   = range(1,Move_number)
