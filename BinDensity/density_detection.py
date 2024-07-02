@@ -199,8 +199,8 @@ class dDetection:
                 #ax.scatter(point[0],point[1],point[2],color='red')  
                 #ax.scatter(X[:,0],X[:,1],X[:,2] ,color='blue') 
                 #plt.show()
-                distances_to_point = dDetection.periodic_distance(point,X)[0]
-                phi_arr = dDetection.phi(self.R,distances_to_point)
+                distances_to_point = self.periodic_distance(point,X)[0]
+                phi_arr = self.phi(distances_to_point)
                 rho = np.sum(phi_arr)
                 local_density.append(rho)
                 local_point.append(point)            
