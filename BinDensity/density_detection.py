@@ -576,7 +576,7 @@ class dDetection:
 
         return phi
     
-    def  DensityFigure(gridpoint,number,atompositions,**kwargs):
+    def DensityFigure(gridpoint,number,atompositions,**kwargs):
         Path = kwargs.get('out_path','./')
 
         fig = plt.figure(figsize=(8,6))       
