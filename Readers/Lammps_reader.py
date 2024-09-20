@@ -189,9 +189,9 @@ class Dump_reader:
 				# for line_val in range(nl+8,nl+8+natoms-1):
 				while  nl+8+i < len(File) and not File[nl+8+i].startswith("ITEM"):
 					line = File[nl+8+i].split()[:4]
-					Frame_pd = Frame_pd.append({key:float for key in Frame_pd.columns},ignore_index=True)
+					Frame_pd = Frame_pd.append({key: int(float(line[0])) if key == 'id' else float(line_val) for key, line_val in zip(Frame_pd.columns, line)}, ignore_index=True)
 					i += 1
-				Frame_pd = Frame_pd.astype({'id': int})
+				# Frame_pd = Frame_pd.astype({'id': int})
 		return Frame_pd, box_frame
 
 
