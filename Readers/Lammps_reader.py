@@ -135,7 +135,7 @@ class Dump_reader:
 				# for line_val in range(nl+8,nl+8+natoms-1):
 				while  nl+8+i < len(File) and not File[nl+8+i].startswith("ITEM"):
 					line = File[nl+8+i].split()[:4]
-					Frame_pd = Frame_pd.append({'id':int(line[0]),'x':float(line[1]),'y':float(line[2]),'z':float(line[3])},ignore_index=True)
+					Frame_pd = Frame_pd.append({'id':int(float(line[0])),'x':float(line[1]),'y':float(line[2]),'z':float(line[3])},ignore_index=True)
 					i += 1
 		return Frame_pd, box_frame
 
