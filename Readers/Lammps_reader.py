@@ -190,8 +190,8 @@ class Dump_reader:
 				while  nl+8+i < len(File) and not File[nl+8+i].startswith("ITEM"):
 					line = File[nl+8+i].split()[:4]
 					Frame_pd = Frame_pd.append({key:float for key in Frame_pd.columns},ignore_index=True)
-					Frame_pd = Frame_pd.astype({key:int for key in ['id']})
 					i += 1
+				Frame_pd = Frame_pd.astype({'id': int})
 		return Frame_pd, box_frame
 
 
