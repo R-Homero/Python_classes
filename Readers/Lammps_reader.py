@@ -138,5 +138,59 @@ class Dump_reader:
 					Frame_pd = Frame_pd.append({'id':int(float(line[0])),'x':float(line[1]),'y':float(line[2]),'z':float(line[3])},ignore_index=True)
 					i += 1
 		return Frame_pd, box_frame
+	
+	def get_Frame_complete(self,Frame):
+		File = self.dump
+		natoms = self.atom_num
+		Frame_pd = pd.DataFrame({key:[] for key in File[8].split()[2:]})
+		box_frame = {}
+		for nl, line in enumerate(File):
+			if line.split()[0] == str(Frame) and File[nl-1].startswith("ITEM"):
+				xlo_bound_i = float(File[nl+4].split()[0])
+				xhi_bound_i = float(File[nl+4].split()[1])
+				#. ------------------------------------------------------ 
+				ylo_bound_i = float(File[nl+5].split()[0])
+				yhi_bound_i = float(File[nl+5].split()[1])
+				#. ------------------------------------------------------ 
+				zlo_bound_i = float(File[nl+6].split()[0])
+				zhi_bound_i = float(File[nl+6].split()[1])
+				#. ------------------------------------------------------ 
+				xy_i = float(File[nl+4].split()[2])
+				xz_i = float(File[nl+5].split()[2])
+				yz_i = float(File[nl+6].split()[2])
+				#? Correct the box size
+				xlo_i =xlo_bound_i - min(0.0, xy_i, xz_i, xy_i + xz_i)
+				xhi_i =xhi_bound_i - max(0.0, xy_i, xz_i, xy_i + xz_i)
+				#. ------------------------------------------------------ 
+				ylo_i =ylo_bound_i - min(0.0, yz_i)
+				yhi_i =yhi_bound_i - max(0.0, yz_i)
+				#. ------------------------------------------------------ 
+				zlo_i =zlo_bound_i
+				zhi_i =zhi_bound_i
+				#? Box size
+				box_frame['xlo'] = xlo_i
+				box_frame['xhi'] = xhi_i
+				#. ------------------------------------------------------ 
+				box_frame['ylo'] = ylo_i
+				box_frame['yhi'] = yhi_i
+				#. ------------------------------------------------------ 
+				box_frame['zlo'] = zlo_i
+				box_frame['zhi'] = zhi_i
+				#. ------------------------------------------------------ 
+				box_frame['xy'] = xy_i
+				box_frame['xz'] = xz_i
+				box_frame['yz'] = yz_i
+				#. ------------------------------------------------------ 
+				box_frame['lx'] = xhi_i - xlo_i
+				box_frame['ly'] = yhi_i - ylo_i
+				box_frame['lz'] = zhi_i - zlo_i
+				#. ------------------------------------------------------ 
+				i = 0
+				# for line_val in range(nl+8,nl+8+natoms-1):
+				while  nl+8+i < len(File) and not File[nl+8+i].startswith("ITEM"):
+					line = File[nl+8+i].split()[:4]
+					Frame_pd = Frame_pd.append({'id':int(line[0]),'x':float(line[1]),'y':float(line[2]),'z':float(line[3])},ignore_index=True)
+					i += 1
+		return Frame_pd, box_frame
 
 
