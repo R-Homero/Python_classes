@@ -195,7 +195,6 @@ class Dump_reader:
 		Frame_pd = pd.DataFrame({key:[] for key in File[8].split()[2:]})
 		box_frame = {}
 
-		frame_line = Lindex
 		xlo_bound_i = float(File[Lindex+5].split()[0])
 		xhi_bound_i = float(File[Lindex+5].split()[1])
 		#. ------------------------------------------------------ 
@@ -236,8 +235,8 @@ class Dump_reader:
 		box_frame['lz'] = zhi_i - zlo_i
 		#. ------------------------------------------------------ 
 		i = 0
-		while  nl+9+i < len(File) and not File[nl+9+i].startswith("ITEM"):
-			line = File[nl+9+i].split()
+		while  Lindex+9+i < len(File) and not File[Lindex+9+i].startswith("ITEM"):
+			line = File[Lindex+9+i].split()
 			Frame_pd = Frame_pd.append({key: int(float(line[0])) if key == 'id' else float(line_val) for key, line_val in zip(Frame_pd.columns, line)}, ignore_index=True)
 			i += 1
 
