@@ -388,7 +388,7 @@ class dDetection:
                 for ids in ids_in_bin_n:
                     ids_atom_total.append(ids)
                 i += 1
-            ids_atom_total = np.unique(ids_atom_total)
+            ids_atom_total = np.unique(ids_atom_total).astype(int)
             #? Atoms in bin ........................................................................................................
             #* ids in lammps start at 1
             xs_in_bin = xs[ids_atom_total-1]
