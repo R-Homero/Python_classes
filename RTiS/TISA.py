@@ -1680,19 +1680,24 @@ class reTIS:
         '''
 
         def InputValue(line:str)-> str|float:
-            Val = line.split()[-1]
+            if len(line.split()) == 3:
+                Val = line.split()[-1]
+            else:
+                Val = ''.join(line.split()[2:])
+
             if './' in Val: 
                 Val = Val.strip("./").replace("'","")
                 Val = self.path / Val
                 # Val = Val.replace('./',path).replace("'","")
             elif '/' in Val and '.' not in Val:
                 Val = Val.replace("'","")
-            elif any(x.isdigit() for x in Val) and '/' not in Val and '[' not in Val:  
-                if '.' in Val: Val = float(Val)
-                else:          Val = int(Val)
-            elif any(x.isdigit() for x in Val) and '/' not in Val and '[' in Val:
-                Val = Val.strip('[]').split(',')
-                Val = [float(x) for x in Val]
+            elif any(x.isdigit() for x in Val) and '/' not in Val:  
+                if '[' in Val:
+                    Val = Val.strip('[]').split(',')
+                    Val = [float(x) for x in Val]
+                else:
+                    if '.' in Val: Val = float(Val)
+                    else:          Val = int(Val)
             else:
                 Val = Val.replace("'","")
             
@@ -1770,13 +1775,11 @@ class reTIS:
             SystemInput_data['Uncertainty'] = 'weighted'
 
         if any(SystemInput_data.keys() == x for x in ['Interfaces_ab','interfaces_ab']):
-        # if 'Interfaces_ab' in SystemInput_data.keys():
             name = 'Interfaces_ab' if 'Interfaces_ab' in SystemInput_data.keys() else 'interfaces_ab'
             SystemInput_data['Interfaces_ab'] = SystemInput_data[name]
             SystemInput_data['dx_a']          = (SystemInput_data['Interfaces_ab'][1] - SystemInput_data['Interfaces_ab'][0])
 
         if any(SystemInput_data.keys() == x for x in ['Interfaces_bc','interfaces_bc']):
-        # if 'Interfaces_bc' in SystemInput_data.keys():
             name = 'Interfaces_bc' if 'Interfaces_bc' in SystemInput_data.keys() else 'interfaces_bc'
             SystemInput_data['Interfaces_bc'] = SystemInput_data[name]
             SystemInput_data['dx_b']          = (SystemInput_data['Interfaces_bc'][1] - SystemInput_data['Interfaces_bc'][0])
@@ -3126,9 +3129,9 @@ class reTIS:
             Part = i if i == 0 else 1
             dir  = 'AB' if Part == 0 else 'BC'
             paths           = natsorted([ f.path + '/' for f in os.scandir(self.read_input['Process'+dir]) if f.is_dir()])
-            if Part == 0 and self.read_input['Interfaces_ab']:
+            if Part == 0 and 'Interfaces_ab' in self.read_input.keys():
                 interfaces_go = self.read_input['Interfaces_ab']
-            elif Part == 1 and self.read_input['Interfaces_bc']:
+            elif Part == 1 and 'Interfaces_bc' in self.read_input.keys():
                 interfaces_go = self.read_input['Interfaces_bc']
             else:
                 interfaces_go   = np.linspace(values[i],values[i+1],10)
