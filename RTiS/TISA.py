@@ -33,14 +33,14 @@ class reTIS:
     def __init__(self,Path:str):
         if isinstance(Path,dict):
             Path = pathlib.Path(Path)
-        self.path         = Path
-        self.read_input   = self.read_input_file()
-        self.Figures_path = self.read_input['Figures']
-        self.OutPath      = self.read_input['OutDir']
-        self.seed         = self.read_input['Seed']
+        self.path                   = Path
+        self.read_input             = self.read_input_file()
+        self.Figures_path           = self.read_input['Figures']
+        self.OutPath                = self.read_input['OutDir']
+        self.seed                   = self.read_input['Seed']
         self.System_limits,self.System_boundaries, self.AtNum, self.Temp, self.Unit_conversion = self.variables()
-        self.interfaces, self.dx = np.linspace(self.System_limits['In'],self.System_limits['Fn'],self.System_limits['N'], retstep=True)
-        self.main_parameters = self.get_Main_parameters()
+        self.interfaces, self.dx    = np.linspace(self.System_limits['In'],self.System_limits['Fn'],self.System_limits['N'], retstep=True)
+        self.main_parameters        = self.get_Main_parameters()
         
         return 
 
@@ -1766,6 +1766,14 @@ class reTIS:
         if 'Uncertainty' not in SystemInput_data.keys():
             SystemInput_data['Uncertainty'] = 'weighted'
 
+        if 'Interfaces_ab' in SystemInput_data.keys():
+            SystemInput_data['Interfaces_ab'] = [float(x) for x in SystemInput_data['Interfaces_ab'].strip('[]').split(',')]
+            SystemInput_data['dx_a']          = (SystemInput_data['Interfaces_ab'][1] - SystemInput_data['Interfaces_ab'][0])/SystemInput_data['N']
+
+        if 'Interfaces_bc' in SystemInput_data.keys():
+            SystemInput_data['Interfaces_bc'] = [float(x) for x in SystemInput_data['Interfaces_bc'].strip('[]').split(',')]
+            SystemInput_data['dx_b']          = (SystemInput_data['Interfaces_bc'][1] - SystemInput_data['Interfaces_bc'][0])/SystemInput_data['N']
+
         return SystemInput_data
     
     def write_header_log(self,file,part:str):
@@ -3111,8 +3119,16 @@ class reTIS:
             Part = i if i == 0 else 1
             dir  = 'AB' if Part == 0 else 'BC'
             paths           = natsorted([ f.path + '/' for f in os.scandir(self.read_input['Process'+dir]) if f.is_dir()])
-            interfaces_go   = np.linspace(values[i],values[i+1],10)
-            interfaces_back = np.linspace(1-values[i+1],1-values[i],10)
+            if self.read_input['Interfaces_ab']:
+                interfaces_go = self.read_input['Interfaces_ab']
+            else:
+                interfaces_go   = np.linspace(values[i],values[i+1],10)
+            
+            if self.read_input['Interfaces_ba']:
+                interfaces_back = self.read_input['Interfaces_ba']
+            else:
+                interfaces_back = np.linspace(1-values[i+1],1-values[i],10)
+
             interfaz        = [interfaces_go, interfaces_back]
             parameters.append([paths,Directions,Part,interfaz])
         
