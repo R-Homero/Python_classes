@@ -3121,15 +3121,15 @@ class reTIS:
             Part = i if i == 0 else 1
             dir  = 'AB' if Part == 0 else 'BC'
             paths           = natsorted([ f.path + '/' for f in os.scandir(self.read_input['Process'+dir]) if f.is_dir()])
-            if self.read_input['Interfaces_ab']:
+            if Part == 0 and self.read_input['Interfaces_ab']:
                 interfaces_go = self.read_input['Interfaces_ab']
+            elif Part == 1 and self.read_input['Interfaces_bc']:
+                interfaces_go = self.read_input['Interfaces_bc']
             else:
                 interfaces_go   = np.linspace(values[i],values[i+1],10)
             
-            if self.read_input['Interfaces_ba']:
-                interfaces_back = self.read_input['Interfaces_ba']
-            else:
-                interfaces_back = np.linspace(1-values[i+1],1-values[i],10)
+            interfaces_back = [1-interfaces_go[i] for i in range(len(interfaces_go)-1, -1, -1)]
+            # interfaces_back = np.linspace(1-values[i+1],1-values[i],10)
 
             interfaz        = [interfaces_go, interfaces_back]
             parameters.append([paths,Directions,Part,interfaz])
