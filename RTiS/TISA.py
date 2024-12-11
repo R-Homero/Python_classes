@@ -1766,13 +1766,15 @@ class reTIS:
         if 'Uncertainty' not in SystemInput_data.keys():
             SystemInput_data['Uncertainty'] = 'weighted'
 
-        if 'Interfaces_ab' in SystemInput_data.keys():
+        if any(SystemInput_data.keys() == x for x in ['Interfaces_ab','interfaces_ab']):
+        # if 'Interfaces_ab' in SystemInput_data.keys():
             SystemInput_data['Interfaces_ab'] = [float(x) for x in SystemInput_data['Interfaces_ab'].strip('[]').split(',')]
-            SystemInput_data['dx_a']          = (SystemInput_data['Interfaces_ab'][1] - SystemInput_data['Interfaces_ab'][0])/SystemInput_data['N']
+            SystemInput_data['dx_a']          = (SystemInput_data['Interfaces_ab'][1] - SystemInput_data['Interfaces_ab'][0])
 
-        if 'Interfaces_bc' in SystemInput_data.keys():
+        if any(SystemInput_data.keys() == x for x in ['Interfaces_bc','interfaces_bc']):
+        # if 'Interfaces_bc' in SystemInput_data.keys():
             SystemInput_data['Interfaces_bc'] = [float(x) for x in SystemInput_data['Interfaces_bc'].strip('[]').split(',')]
-            SystemInput_data['dx_b']          = (SystemInput_data['Interfaces_bc'][1] - SystemInput_data['Interfaces_bc'][0])/SystemInput_data['N']
+            SystemInput_data['dx_b']          = (SystemInput_data['Interfaces_bc'][1] - SystemInput_data['Interfaces_bc'][0])
 
         return SystemInput_data
     
