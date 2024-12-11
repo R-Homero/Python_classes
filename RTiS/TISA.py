@@ -1687,9 +1687,12 @@ class reTIS:
                 # Val = Val.replace('./',path).replace("'","")
             elif '/' in Val and '.' not in Val:
                 Val = Val.replace("'","")
-            elif any(x.isdigit() for x in Val) and '/' not in Val:  
+            elif any(x.isdigit() for x in Val) and '/' not in Val and '[' not in Val:  
                 if '.' in Val: Val = float(Val)
                 else:          Val = int(Val)
+            elif any(x.isdigit() for x in Val) and '/' not in Val and '[' in Val:
+                Val = Val.strip('[]').split(',')
+                Val = [float(x) for x in Val]
             else:
                 Val = Val.replace("'","")
             
@@ -1768,14 +1771,14 @@ class reTIS:
 
         if any(SystemInput_data.keys() == x for x in ['Interfaces_ab','interfaces_ab']):
         # if 'Interfaces_ab' in SystemInput_data.keys():
-            SystemInput_data['Interfaces_ab'] = SystemInput_data['Interfaces_ab'].strip('[]').split(',')
-            SystemInput_data['Interfaces_ab'] = [float(x) for x in SystemInput_data['Interfaces_ab']]
+            name = 'Interfaces_ab' if 'Interfaces_ab' in SystemInput_data.keys() else 'interfaces_ab'
+            SystemInput_data['Interfaces_ab'] = SystemInput_data[name]
             SystemInput_data['dx_a']          = (SystemInput_data['Interfaces_ab'][1] - SystemInput_data['Interfaces_ab'][0])
 
         if any(SystemInput_data.keys() == x for x in ['Interfaces_bc','interfaces_bc']):
         # if 'Interfaces_bc' in SystemInput_data.keys():
-            SystemInput_data['Interfaces_bc'] = SystemInput_data['Interfaces_bc'].strip('[]').split(',')
-            SystemInput_data['Interfaces_bc'] = [float(x) for x in SystemInput_data['Interfaces_bc']]
+            name = 'Interfaces_bc' if 'Interfaces_bc' in SystemInput_data.keys() else 'interfaces_bc'
+            SystemInput_data['Interfaces_bc'] = SystemInput_data[name]
             SystemInput_data['dx_b']          = (SystemInput_data['Interfaces_bc'][1] - SystemInput_data['Interfaces_bc'][0])
 
         return SystemInput_data
