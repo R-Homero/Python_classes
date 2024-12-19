@@ -332,7 +332,8 @@ class dDetection:
         ids_grid_per_bin = np.array(ids_grid_per_bin,dtype=object)
         # types_per_bin    = np.array(types_per_bin,dtype=object)
             
-        local_density_tot, local_density_sol, bulk_density = [], [], []
+        local_density_tot, local_density_sol = [], []
+        bulk_density = []
         local_point = []
         for i,nbin in enumerate(bins):
             xyz_bin = bins_coordinates[i]
