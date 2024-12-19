@@ -442,7 +442,7 @@ class dDetection:
         
         local_density  = np.array(local_density_tot)
         bulk_density   = np.mean(local_density)
-        local_density /= bulk_density
+        # local_density /= bulk_density
         solute_density = np.array(local_density_sol)
         local_point    = np.array(local_point)
 
