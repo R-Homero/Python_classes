@@ -411,6 +411,8 @@ class dDetection:
             zs_in_bin = zs[ids_atom_total-1]
             #? Merge the positions
             X = np.stack((xs_in_bin,ys_in_bin,zs_in_bin),axis = -1)
+            #? Total numer of atoms in bin
+            number_total = len(ids_atom_total)
             # .----------------------------------------------------
             # .Solute atoms
             #? Find the atom type of the selected atoms 
@@ -422,6 +424,8 @@ class dDetection:
             Sz_in_bin       = zs[id_solute_total-1]
             #? Merge the positions 
             XS = np.stack((Sx_in_bin,Sy_in_bin,Sz_in_bin),axis = -1)
+            #? Total number of solute atoms in bin
+            number_solute = len(id_solute_total)
             
             for i,point in enumerate(grid_points_in_bin):
                 # .===================================
@@ -447,7 +451,7 @@ class dDetection:
         solute_density = np.array(local_density_sol)
         local_point    = np.array(local_point)
 
-        return local_density, solute_density, bulk_density
+        return local_density, solute_density, bulk_density, number_total, number_solute
 
     def density_detect(lmpptr):
         #. Gather information from parallel processors ______________________________________________ 
