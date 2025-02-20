@@ -451,7 +451,7 @@ class dDetection:
         solute_density = np.array(local_density_sol)
         local_point    = np.array(local_point)
 
-        return local_density, solute_density, bulk_density, number_total, number_solute
+        return local_density, solute_density, bulk_density, number_total, number_solute, local_point
 
     def density_detect(lmpptr):
         #. Gather information from parallel processors ______________________________________________ 
