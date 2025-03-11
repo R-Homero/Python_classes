@@ -1484,8 +1484,13 @@ class reTIS:
         # tot_density = PD0_1 + PD1_1
         plt.plot(Interfaces_plot,PD0_1, label='AB. $\\rho_{max}$ at $\lambda$ = '+str(round(l1max, 3)))
         plt.plot(Interfaces_plot,PD1_1, label='BA. $\\rho_{max}$ at $\lambda$ = '+str(round(l2max,3)))
-        
-        plt.fill_betweenx(PD1_1,0.2,0.3,alpha=1,hatch="//",facecolor="none",edgecolor="darkgrey",linewidth=0)
+        # Interfaces
+        interfaces_vacancy_cluster  = self.main_parameters[0][3][0]
+        interfaces_cluster_void     = self.main_parameters[1][3][0]
+        for interface_group in Interfaces:
+            for interface in interface_group:
+                plt.axvline(x=interface, color='grey', linestyle='--',linewidth=0.7)
+        # plt.fill_betweenx(PD1_1,0.2,0.3,alpha=1,hatch="//",facecolor="none",edgecolor="darkgrey",linewidth=0)
         # plt.plot(Interfaces_plot,tot_density, label='AB + BA')
         if Part == 0:
             name = str(self.Temp) + 'K_DensityofStates_A&B_process' 
@@ -1506,7 +1511,6 @@ class reTIS:
         plt.clf()
         plt.cla()
         plt.close()
-
         if 'FilePath' in self.read_input.keys():
             file_path = self.OutPath
             name_forward = 'Density_forward_A&B.npy' if Part == 0 else 'Density_forward_B&C.npy'
