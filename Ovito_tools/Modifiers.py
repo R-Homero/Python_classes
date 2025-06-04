@@ -1,39 +1,26 @@
 import 	warnings
 import 	pathlib
 import 	sys
-current_path = pathlib.Path(__file__).parent.resolve()
-sys.path.append('/home/hreyesp1/Python_classes')
-python_classes_path = pathlib.Path('/home/hreyesp1/Python_classes')
-from 	BinDensity.density_detection 	import 	dDetection
-from 	Readers.Lammps_reader 		 	import 	Dump_reader
 from   	ovito.modifiers 				import 	*
 from   	ovito.pipeline  				import 	*
 from 	numpy.typing 					import 	ArrayLike
-from 	matplotlib 						import 	pyplot as plt
 from   	ovito.data 						import 	*
 from   	ovito.vis 						import 	*
 from   	ovito.io 						import 	*
-from 	natsort 						import 	natsorted
-import 	subprocess
-import 	matplotlib
-import 	argparse
 import 	pandas 							as 		pd
 import 	numpy 							as 		np
-import 	os
 
+current_path = pathlib.Path(__file__).parent.resolve()
 class Modifiers:
 	"""
 	Modifiers class to handle LAMMPS dump files using OVITO tools.
 	"""
 	
-	def __init__(self, dump_file):
-		self.dump_file = dump_file
-		self.dump = self.read_dump()
-		self.atom_num = self.get_atom_num()
-		self.timesteps, self.tlines, self.step_number = self.get_timesteps(self.dump)
-		self.box = self.get_box()
+	def __init__(self, path,**kwargs):
+		self.path 		= path
+		self.out_path 	= get('out_path', self.path)
 	
-	def get_Canalysis(reference_config,**kwargs):
+	def get_cluster_analysis(self,reference_config,**kwargs):
 		cutoff 													= kwargs.get('cutoff', 10)
 		prints 													= kwargs.get('prints', False)
 		#? Reference configuration
@@ -96,9 +83,9 @@ class Modifiers:
 
 		return max_radii, sizes, number_of_clusters
 			
-	def write_file_Canalysis(out_file_path:pathlib.Path,positions:ArrayLike,box:ArrayLike,atom_types:ArrayLike,**kwargs):
+	def write_file_Canalysis(self,positions:ArrayLike,box:ArrayLike,atom_types:ArrayLike,**kwargs):
 		indx_file 								= kwargs.get('indx_file',0)
-		fout 									= open(out_file_path / ('system_test_' + indx_file + '.data'), 'w')
+		fout 									= open(self.out_file_path / ('system_test_' + indx_file + '.data'), 'w')
 		#* ---- Shape the data and add atomic types 
 		positions								= np.hstack((positions, atom_types.reshape(-1, 1)))
 		timestep_info_df 						= pd.DataFrame(positions,columns=['x','y','z','type'])
@@ -120,13 +107,12 @@ class Modifiers:
 
 		return
 
-	def get_rdf(atomic_config,**kwargs):
+	def get_rdf(self,atomic_config,**kwargs):
 		analysis_file 		= kwargs.get('analysis_file', 'vacancy_analysis.txt') 
 		write_file_rdf 		= kwargs.get('write_file_data', False)
 		partial 			= kwargs.get('partial', False)
 		bins 				= kwargs.get('bins', 200)
 		cutoff 				= kwargs.get('cutoff', t_nn)
-		out_path 			= kwargs.get('out_path', current_path)
 		#? Reference configuration
 		pipeline 			= import_file(atomic_config)
 		#. ______________________________________________________________________________________________________________________ 
@@ -154,16 +140,16 @@ class Modifiers:
 		#. ______________________________________________________________________________________________________________________ 
 		#? Save vacancy analysis to file
 		if write_file_rdf:
-			with open(out_path / analysis_file, "w") as f:
+			with open(self.out_path / analysis_file, "w") as f:
 				f.write(f"")
 				f.write(f"Positions file:  {relaxed_configuration}\n")
 				f.close()
-			print(f"Analysis results saved to: {out_path}/{analysis_file}")
+			print(f"Analysis results saved to: {self.out_path}/{analysis_file}")
 		
 		return rdf, rdf_names
 
-	def write_file_Cdistance(path, positions, atom_types, masses,box,**kwargs):
-		fout = open(path / 'system_test.data', 'w')
+	def write_file_Cdistance(self,path, positions, atom_types, masses,box,**kwargs):
+		fout = open(self.path / 'system_test.data', 'w')
 		#. Header _____________________________________________________________ 
 		fout.write(f"LAMMPS temp file for RDF\n\n")
 		fout.write(f"{len(positions)} atoms\n")
@@ -188,7 +174,7 @@ class Modifiers:
 
 		return
 	
-	def get_periodic_distance(box,p1,p2):
+	def get_periodic_distance(self,box,p1,p2):
 		total           = 0
 		for i, (a, b) in enumerate(zip(p1, p2)):
 			delta       = abs(b - a)
