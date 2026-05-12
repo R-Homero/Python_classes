@@ -1,7 +1,6 @@
 from scipy.spatial.distance import cdist
 from matplotlib             import pyplot as plt
 from lammps 				import lammps
-from mpi4py 				import MPI
 import numpy 				as 	   np
 import math
 
@@ -203,7 +202,7 @@ class dDetection:
                 phi_arr = self.phi(distances_to_point)
                 rho = np.sum(phi_arr)
                 local_density.append(rho)
-                local_point.append(point)            
+                local_point.append(point)          
         
         local_density = np.array(local_density)
         local_point = np.array(local_point)
@@ -454,6 +453,7 @@ class dDetection:
         return local_density, solute_density, bulk_density, number_total, number_solute, local_point
 
     def density_detect(lmpptr):
+        from mpi4py 				import MPI
         #. Gather information from parallel processors ______________________________________________ 
         comm = MPI.COMM_WORLD
         size = comm.Get_size()
