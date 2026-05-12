@@ -1,6 +1,7 @@
 import 	warnings
 import 	pathlib
 import 	sys
+warnings.filterwarnings('ignore', message='.*OVITO.*PyPI')
 from   	ovito.modifiers 				import 	*
 from   	ovito.pipeline  				import 	*
 from 	numpy.typing 					import 	ArrayLike
@@ -18,7 +19,7 @@ class Modifiers:
 	
 	def __init__(self, path,**kwargs):
 		self.path 		= path
-		self.out_path 	= get('out_path', self.path)
+		self.out_path 	= kwargs.get('out_path', self.path)
 	
 	def get_cluster_analysis(self,reference_config,**kwargs):
 		cutoff 													= kwargs.get('cutoff', 10)
@@ -85,7 +86,11 @@ class Modifiers:
 			
 	def write_file_Canalysis(self,positions:ArrayLike,box:ArrayLike,atom_types:ArrayLike,**kwargs):
 		indx_file 								= kwargs.get('indx_file',0)
-		fout 									= open(self.out_file_path / ('system_test_' + indx_file + '.data'), 'w')
+		if indx_file == 0:
+			f_name 								= kwargs.get('file_name', 'system_test.data')
+		else:
+			f_name 								= 'system_test_' + indx_file + '.data'
+		fout 									= open(self.path / (f_name), 'w')
 		#* ---- Shape the data and add atomic types 
 		positions								= np.hstack((positions, atom_types.reshape(-1, 1)))
 		timestep_info_df 						= pd.DataFrame(positions,columns=['x','y','z','type'])
@@ -112,9 +117,15 @@ class Modifiers:
 		write_file_rdf 		= kwargs.get('write_file_data', False)
 		partial 			= kwargs.get('partial', False)
 		bins 				= kwargs.get('bins', 200)
-		cutoff 				= kwargs.get('cutoff', t_nn)
+		cutoff 				= kwargs.get('cutoff', 7.619475047534443)
+		delete_solute 		= kwargs.get('delete_solute', False)
+		delete_main_element = kwargs.get('delete_main_element', False)
 		#? Reference configuration
 		pipeline 			= import_file(atomic_config)
+		if delete_solute: 
+			type_to_delete 	= 2
+		else:
+			type_to_delete 	= 1
 		#. ______________________________________________________________________________________________________________________ 
 		#? Coordination analysis modifier to pipeline
 		c_analysis = CoordinationAnalysisModifier(
@@ -122,12 +133,24 @@ class Modifiers:
 			number_of_bins 	= bins,
 			partial 		= partial,
 			)
+		#? Select atom type
+		atom_select 		= SelectTypeModifier(
+			property 		= 'Particle Type', 
+			types 			= {type_to_delete}
+			) 
+		#? Delete selected atoms
+		delete_atoms 		= DeleteSelectedModifier() 
+		#. ______________________________________________________________________________________________________________________ 
+		if delete_main_element or delete_solute:
+			pipeline.modifiers.append(atom_select)
+			pipeline.modifiers.append(delete_atoms)
 		pipeline.modifiers.append(c_analysis)
 		#. ______________________________________________________________________________________________________________________ 
 		data 				= pipeline.compute()
 		#. ______________________________________________________________________________________________________________________ 
 		#? Extract the defect counts
 		rdf 				= data.tables['coordination-rdf'].xy()
+		coordination_nums 	= data.particles['Coordination'][...]
 		#. ______________________________________________________________________________________________________________________ 
 		if partial:
 			rdf_table 						= data.tables['coordination-rdf']
@@ -146,10 +169,11 @@ class Modifiers:
 				f.close()
 			print(f"Analysis results saved to: {self.out_path}/{analysis_file}")
 		
-		return rdf, rdf_names
+		return rdf, rdf_names, coordination_nums
 
-	def write_file_Cdistance(self,path, positions, atom_types, masses,box,**kwargs):
-		fout = open(self.path / 'system_test.data', 'w')
+	def write_file_rdf_distance(self, positions, atom_types, masses,box,**kwargs):
+		fname = kwargs.get('file_name', 'system_test.data')
+		fout = open(self.path / fname, 'w')
 		#. Header _____________________________________________________________ 
 		fout.write(f"LAMMPS temp file for RDF\n\n")
 		fout.write(f"{len(positions)} atoms\n")
